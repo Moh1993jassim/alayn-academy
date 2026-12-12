@@ -12,7 +12,7 @@
  */
 
 const SH = { roster: 'المندوبون', trainers: 'المدربون', trainees: 'المتدربون', attempts: 'سجل_الاختبارات', log: 'سجل_النشاط', dash: 'لوحة_القسم' };
-const TRACKS = [['fin', 'المالي'], ['kaf', 'الكفالة'], ['mkh', 'المخازن'], ['sun', 'الصناديق']];
+const TRACKS = [['fin', 'المالي'], ['kaf', 'الكفالة'], ['mkh', 'المخازن'], ['sun', 'الصناديق'], ['crs', 'الاختبار النهائي']];
 const TOKEN_DAYS = 45;
 const MAX_FAILS = 8;          // محاولات دخول خاطئة قبل القفل المؤقت
 const LOCK_MINUTES = 15;
@@ -35,7 +35,7 @@ function setup() {
   mk(SH.trainers, ['اسم المدرب', 'الفرع'], [220, 160]);
   const tHead = ['المفتاح', 'الاسم', 'الهاتف', 'الفرع', 'المكتب', 'المدرب', 'أول دخول', 'آخر نشاط', 'مرات الدخول'];
   TRACKS.forEach(([, t]) => tHead.push(t + ': الوحدات', t + ': أفضل درجة', t + ': الحالة', t + ': الشهادة'));
-  tHead.push('المسارات المجتازة', 'بيانات التقدم');
+  tHead.push('المسارات المجتازة (من 4)', 'بيانات التقدم');
   const tr = mk(SH.trainees, tHead, [110, 240, 120, 120, 140, 160, 140, 140, 90]);
   tr.hideColumns(1); tr.hideColumns(tHead.length);
   mk(SH.attempts, ['الوقت', 'الاسم', 'الفرع', 'المدرب', 'المسار', 'الدرجة %', 'صحيح', 'من', 'النتيجة', 'رقم المحاولة', 'رقم الشهادة'], [140, 240, 120, 160, 100, 80, 70, 60, 90, 90, 150]);
@@ -53,28 +53,28 @@ function buildDashboard_(ss) {
   const statusCol = ['L', 'P', 'T', 'X'], bestCol = ['K', 'O', 'S', 'W'];
   sh.getRange('A1').setValue('لوحة متابعة أكاديمية الاستحصال — تتحدث تلقائياً').setFontSize(16).setFontWeight('bold').setFontColor(NAVY);
   // KPIs
-  const kpi = [['في سجل المندوبين', `=COUNTA(${R}!A2:A)`], ['دخلوا المنصة', `=COUNTA(${T}!B2:B)`], ['اجتازوا المالي', `=COUNTIF(${T}!L2:L,"ناجح")`], ['اجتازوا الكفالة', `=COUNTIF(${T}!P2:P,"ناجح")`], ['اجتازوا المخازن', `=COUNTIF(${T}!T2:T,"ناجح")`], ['اجتازوا الصناديق', `=COUNTIF(${T}!X2:X,"ناجح")`], ['اجتازوا الأربعة', `=COUNTIF(${T}!Z2:Z,4)`]];
+  const kpi = [['في سجل المندوبين', `=COUNTA(${R}!A2:A)`], ['دخلوا المنصة', `=COUNTA(${T}!B2:B)`], ['اجتازوا المالي', `=COUNTIF(${T}!L2:L,"ناجح")`], ['اجتازوا الكفالة', `=COUNTIF(${T}!P2:P,"ناجح")`], ['اجتازوا المخازن', `=COUNTIF(${T}!T2:T,"ناجح")`], ['اجتازوا الصناديق', `=COUNTIF(${T}!X2:X,"ناجح")`], ['أتمّوا الدورة (النهائي)', `=COUNTIF(${T}!AB2:AB,"ناجح")`]];
   kpi.forEach(([l, f], i) => { sh.getRange(3, i + 1).setValue(l); sh.getRange(4, i + 1).setFormula(f); });
   sh.getRange(3, 1, 1, kpi.length).setBackground('#E1F1F4').setFontWeight('bold');
   sh.getRange(4, 1, 1, kpi.length).setFontSize(18).setFontWeight('bold').setHorizontalAlignment('center');
   // by branch
-  const bh = ['الفرع', 'في السجل', 'دخلوا', 'المالي', 'الكفالة', 'المخازن', 'الصناديق', 'الأربعة', 'متوسط المالي %'];
+  const bh = ['الفرع', 'في السجل', 'دخلوا', 'المالي', 'الكفالة', 'المخازن', 'الصناديق', 'أتمّوا الدورة', 'متوسط المالي %'];
   sh.getRange(6, 1).setValue('حسب الفرع').setFontWeight('bold').setFontColor(NAVY);
   sh.getRange(7, 1, 1, bh.length).setValues([bh]).setBackground(NAVY).setFontColor('#FFFFFF').setFontWeight('bold');
   sh.getRange('A8').setFormula(`=IFERROR(SORT(UNIQUE(FILTER(${R}!C2:C,${R}!C2:C<>""))),"")`);
   sh.getRange('B8').setFormula(`=ARRAYFORMULA(IF(A8:A="",,COUNTIF(${R}!C2:C,A8:A)))`);
   sh.getRange('C8').setFormula(`=ARRAYFORMULA(IF(A8:A="",,COUNTIF(${T}!D2:D,A8:A)))`);
   statusCol.forEach((c, i) => sh.getRange(8, 4 + i).setFormula(`=ARRAYFORMULA(IF(A8:A="",,COUNTIFS(${T}!D2:D,A8:A,${T}!${c}2:${c},"ناجح")))`));
-  sh.getRange('H8').setFormula(`=ARRAYFORMULA(IF(A8:A="",,COUNTIFS(${T}!D2:D,A8:A,${T}!Z2:Z,4)))`);
+  sh.getRange('H8').setFormula(`=ARRAYFORMULA(IF(A8:A="",,COUNTIFS(${T}!D2:D,A8:A,${T}!AB2:AB,"ناجح")))`);
   sh.getRange('I8').setFormula(`=ARRAYFORMULA(IF(A8:A="",,IFERROR(ROUND(AVERAGEIFS(${T}!K2:K,${T}!D2:D,A8:A,${T}!K2:K,">0"),0),"")))`);
   // by trainer
-  const th = ['المدرب', 'متدربون', 'المالي', 'الكفالة', 'المخازن', 'الصناديق', 'الأربعة'];
+  const th = ['المدرب', 'متدربون', 'المالي', 'الكفالة', 'المخازن', 'الصناديق', 'أتمّوا الدورة'];
   sh.getRange(6, 11).setValue('حسب المدرب').setFontWeight('bold').setFontColor(NAVY);
   sh.getRange(7, 11, 1, th.length).setValues([th]).setBackground(NAVY).setFontColor('#FFFFFF').setFontWeight('bold');
   sh.getRange('K8').setFormula(`=IFERROR(SORT(UNIQUE(FILTER(${T}!F2:F,${T}!F2:F<>""))),"")`);
   sh.getRange('L8').setFormula(`=ARRAYFORMULA(IF(K8:K="",,COUNTIF(${T}!F2:F,K8:K)))`);
   statusCol.forEach((c, i) => sh.getRange(8, 13 + i).setFormula(`=ARRAYFORMULA(IF(K8:K="",,COUNTIFS(${T}!F2:F,K8:K,${T}!${c}2:${c},"ناجح")))`));
-  sh.getRange('Q8').setFormula(`=ARRAYFORMULA(IF(K8:K="",,COUNTIFS(${T}!F2:F,K8:K,${T}!Z2:Z,4)))`);
+  sh.getRange('Q8').setFormula(`=ARRAYFORMULA(IF(K8:K="",,COUNTIFS(${T}!F2:F,K8:K,${T}!AB2:AB,"ناجح")))`);
   sh.setColumnWidths(1, 17, 110); sh.setColumnWidth(1, 160); sh.setColumnWidth(11, 180);
   sh.setFrozenRows(4);
 }
@@ -170,9 +170,9 @@ function events_(req) {
       v[c + 1] = t.best == null ? '' : t.best;
       v[c + 2] = t.pass ? 'ناجح' : (t.best == null ? (t.done ? 'جارٍ' : 'لم يبدأ') : 'لم يجتز');
       v[c + 3] = t.cert || '';
-      if (t.pass) nPass++;
+      if (t.pass && k !== 'crs') nPass++;
     });
-    v[25] = nPass; v[7] = new Date();
+    v[9 + TRACKS.length * 4] = nPass; v[7] = new Date();
     v[width - 1] = JSON.stringify({ tracks: tr, done: snap.done || [], vid: snap.vid || [], role: snap.role || '' }).slice(0, 49000);
     ts.getRange(row, 1, 1, width).setValues([v]);
     if (attempts.length) { const a = ss.getSheetByName(SH.attempts); a.getRange(a.getLastRow() + 1, 1, attempts.length, attempts[0].length).setValues(attempts); }

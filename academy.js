@@ -334,7 +334,7 @@ async function api(action, body){
 }
 function snapshot(){
   const tracks = {};
-  TORDER.forEach(tr=>{ const c=coreOf(tr); tracks[tr] = {t:TRACKS[tr].short, done:c.filter(m=>S.done[m.id]).length, total:c.length, best:S.best[tr]??null, pass:passed(tr), tries:S.tries[tr]||0, cert:S.cert[tr]||'', certDate:S.certDate[tr]||''}; });
+  TORDER.concat(['crs']).forEach(tr=>{ const c=coreOf(tr); tracks[tr] = {t:TRACKS[tr].short, done:c.filter(m=>S.done[m.id]).length, total:c.length, best:S.best[tr]??null, pass:passed(tr), tries:S.tries[tr]||0, cert:S.cert[tr]||'', certDate:S.certDate[tr]||''}; });
   return {tracks, done:Object.keys(S.done).filter(k=>S.done[k]), vid:Object.keys(S.vid).filter(k=>S.vid[k]&&S.vid[k].ok), role:S.role};
 }
 function send(ev, data){
@@ -465,20 +465,37 @@ function shell(){
   syncUI();
 }
 function curTrack(key){ if(MOD[key]) return MOD[key].tr; const m = /^(t|exam|cert)-(\w+)$/.exec(key); if(m && TRACKS[m[2]]) return m[2]; return S.track && TRACKS[S.track] ? S.track : TORDER[0]; }
+function railCourse(cur){
+  const nd = finalNeeds().length, fk = finalState()[0];
+  $('#rail').innerHTML = `
+   <div class="rail-tracks" role="group" aria-label="المسارات">${TORDER.map(k=>`<a href="#t-${k}" class="rt ${passed(k)?'ok':''}" title="${TRACKS[k].t}">${ic(TRACKS[k].ic,18)}<span>${TRACKS[k].short}</span></a>`).join('')}</div>
+   <ul class="rail-list">
+   <li><a class="rail-item ${cur==='home'?'on':''}" href="#home"><span class="rn">⌂</span><span>الرئيسية<small>مساراتي وإنجازي</small></span></a></li>
+   <li class="rail-sep"></li>
+   <li><a class="rail-item ${cur==='ayn1'?'on':''} ${S.done.ayn1?'done':''}" href="#ayn1"><span class="rn">${S.done.ayn1?'✓':'١'}</span><span>المدخل التعريفي<small>تعرّف على مؤسستك</small></span>${needVid('ayn1')&&!vidOk('ayn1')?`<span class="vtag" title="فيديو">${ic(I.play,11)}</span>`:''}</a></li>
+   ${TORDER.map(k=>{ const c=coreOf(k), d=c.filter(m=>S.done[m.id]).length; return `<li><a class="rail-item ${d===c.length?'done':''}" href="#t-${k}"><span class="rn">${d===c.length?'✓':ic(TRACKS[k].ic,15)}</span><span>${TRACKS[k].t}<small>${d} من ${c.length} وحدات</small></span></a></li>`; }).join('')}
+   <li class="rail-sep"></li>
+   <li><a class="rail-item ${cur==='exam-crs'?'on':''} ${passed('crs')?'done':''}" href="#exam-crs"><span class="rn">${fk!=='new'?'✎':ic(I.lock,15)}</span><span>الاختبار النهائي<small>${FINAL_BANK.length} سؤالاً ثابتاً — النجاح ${PASS}٪</small></span></a></li>
+   <li><a class="rail-item ${cur==='cert-crs'?'on':''}" href="#cert-crs"><span class="rn">★</span><span>شهادة إتمام الدورة<small>${S.cert.crs?'صادرة':'بعد اجتياز الاختبار النهائي'}</small></span></a></li></ul>`;
+}
 function rail(cur){
+  if(curTrack(cur)==='crs') return railCourse(cur);
   const tr = curTrack(cur), T = TRACKS[tr], mods = T.mods;
   const item = (m,i) => `<li><a class="rail-item ${cur===m.id?'on':''} ${S.done[m.id]?'done':''}" href="#${m.id}"><span class="rn">${S.done[m.id]?'✓':pad2(i+1)}</span><span>${m.t}<small>${m.s}</small></span>${m.opt?'<span class="tag">ملحق</span>':(needVid(m.id)&&!vidOk(m.id)?`<span class="vtag" title="فيديو">${ic(I.play,11)}</span>`:'')}</a></li>`;
   const ready = coreOf(tr).every(m=>S.done[m.id]);
   $('#rail').innerHTML = `
-   <div class="rail-tracks" role="tablist" aria-label="المسارات">${TORDER.map(k=>`<a href="#t-${k}" class="rt ${k===tr?'on':''} ${passed(k)?'ok':''}" title="${TRACKS[k].t}">${ic(TRACKS[k].ic,18)}<span>${TRACKS[k].short}</span></a>`).join('')}</div>
+   <div class="rail-tracks" role="group" aria-label="المسارات">${TORDER.map(k=>`<a href="#t-${k}" class="rt ${k===tr?'on':''} ${passed(k)?'ok':''}" title="${TRACKS[k].t}">${ic(TRACKS[k].ic,18)}<span>${TRACKS[k].short}</span></a>`).join('')}</div>
    <ul class="rail-list">
    <li><a class="rail-item ${cur==='home'?'on':''}" href="#home"><span class="rn">⌂</span><span>الرئيسية<small>مساراتي وإنجازي</small></span></a></li>
+   <li><a class="rail-item ${S.done.ayn1?'done':''}" href="#ayn1"><span class="rn">${S.done.ayn1?'✓':'١'}</span><span>المدخل التعريفي<small>تعرّف على مؤسستك</small></span></a></li>
    <li><a class="rail-item ${cur==='t-'+tr?'on':''}" href="#t-${tr}"><span class="rn">${ic(T.ic,16)}</span><span>${T.t}<small>نظرة على المسار</small></span></a></li>
    <li class="rail-sep"></li>
    ${mods.map(item).join('')}
    <li class="rail-sep"></li>
    <li><a class="rail-item ${cur==='exam-'+tr?'on':''} ${passed(tr)?'done':''}" href="#exam-${tr}"><span class="rn">${ready||passed(tr)?'✎':ic(I.lock,15)}</span><span>اختبار ${T.short}<small>${Math.min(T.n,T.bank.length)} سؤالاً — النجاح ${PASS}٪</small></span></a></li>
-   <li><a class="rail-item ${cur==='cert-'+tr?'on':''}" href="#cert-${tr}"><span class="rn">★</span><span>شهادة ${T.short}<small>${S.cert[tr]?'صادرة':'بعد اجتياز الاختبار'}</small></span></a></li></ul>`;
+   <li><a class="rail-item ${cur==='cert-'+tr?'on':''}" href="#cert-${tr}"><span class="rn">★</span><span>شهادة ${T.short}<small>${S.cert[tr]?'صادرة':'بعد اجتياز الاختبار'}</small></span></a></li>
+   <li class="rail-sep"></li>
+   <li><a class="rail-item ${passed('crs')?'done':''}" href="#exam-crs"><span class="rn">${finalState()[0]!=='new'?'★':ic(I.lock,15)}</span><span>الاختبار النهائي للدورة<small>بعد المسارات الأربعة</small></span></a></li></ul>`;
 }
 
 /* ================= generic module parts ================= */
@@ -493,7 +510,7 @@ function modFoot(id){
   const doneBtn = lockV ? `<button class="btn btn-ghost" disabled title="شاهد فيديو الوحدة أولاً">${ic(I.lock,16)} شاهد الفيديو لإتمام الوحدة</button>`
     : `<button class="btn ${S.done[id]?'btn-ghost':'btn-navy'}" data-act="done" data-v="${id}">${S.done[id]?'✓ أُنجزت الوحدة':'أتممت هذه الوحدة'}</button>`;
   return `<div class="mod-foot"><div class="row">${pv?`<a class="btn btn-ghost" href="#${pv.id}">${I.prev} السابق</a>`:''}</div>
-  <div class="row">${doneBtn}${nx?`<a class="btn btn-primary" href="#${nx.id}">التالي: ${nx.t} ${I.next}</a>`:`<a class="btn btn-primary" href="#exam-${m.tr}">إلى اختبار المسار ${I.next}</a>`}</div></div>`;
+  <div class="row">${doneBtn}${nx?`<a class="btn btn-primary" href="#${nx.id}">التالي: ${nx.t} ${I.next}</a>`:`${m.tr==='crs'?`<a class="btn btn-primary" href="#t-${TORDER[0]}">التالي: ${TRACKS[TORDER[0]].t} ${I.next}</a>`:`<a class="btn btn-primary" href="#exam-${m.tr}">إلى اختبار المسار ${I.next}</a>`}`}</div></div>`;
 }
 function refreshFoot(id){ const f=$('.mod-foot'); if(f){ f.outerHTML = modFoot(id); } rail(id); }
 
@@ -676,10 +693,10 @@ function trackStatus(tr){
 }
 const STAR = '<svg class="hub-star" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 0 112 70 170 30 130 88 200 100 130 112 170 170 112 130 100 200 88 130 30 170 70 112 0 100 70 88 30 30 88 70Z"/></svg>';
 function kpiHTML(){
-  const live = !!STATS, totalU = TORDER.reduce((a,tr)=>a+TRACKS[tr].mods.length,0), totalQ = TORDER.reduce((a,tr)=>a+TRACKS[tr].bank.length,0), totalM = TORDER.reduce((a,tr)=>a+tmin(tr),0);
+  const ALLT = TORDER.concat(TRACKS.crs?['crs']:[]), live = !!STATS, totalU = ALLT.reduce((a,tr)=>a+TRACKS[tr].mods.length,0), totalQ = ALLT.reduce((a,tr)=>a+TRACKS[tr].bank.length,0), totalM = ALLT.reduce((a,tr)=>a+tmin(tr),0);
   const K = live
     ? [['trainees',STATS.trainees,'متدرباً على المنصة'],['certs',STATS.certs,'شهادة صدرت'],['units',STATS.units,'وحدة أنجزها المتدربون'],['branches',STATS.branches,'فرعاً يتدرّب']]
-    : [['',TORDER.length,'مسارات تدريبية'],['',totalU,'وحدة تفاعلية'],['',totalQ,'سؤالاً في بنوك الاختبارات'],['',totalM,'دقيقة من المحتوى']];
+    : [['',TORDER.length,'مسارات تدريبية'],['',totalU,'وحدة تفاعلية'],['',totalQ,'سؤالاً في الاختبارات'],['',totalM,'دقيقة من المحتوى']];
   return K.map(([k,v,l])=>`<div class="kpi"><b class="cu" ${k?`data-stat="${k}"`:''} data-to="${v}">0</b><span>${l}</span></div>`).join('') + (live?'<p class="kpi-note"><span class="dot"></span>أرقام حيّة من سجل القسم، تتحدث كل دقيقة</p>':'');
 }
 function branchBoard(){
@@ -693,6 +710,8 @@ V.home = () => {
   const overall = TORDER.reduce((a,tr)=>a+tpct(tr),0)/all;
   const nextTr = TORDER.find(tr=>!passed(tr)) || TORDER[0];
   const nextMod = coreOf(nextTr).find(m=>!S.done[m.id]);
+  const allTr = TORDER.every(tr=>coreOf(tr).every(m=>S.done[m.id]));
+  const ctaHref = !S.done.ayn1 ? '#ayn1' : (passed('crs') ? '#cert-crs' : (allTr && !finalNeeds().length ? '#exam-crs' : '#'+(nextMod?nextMod.id:'exam-'+nextTr)));
   const first = (u.name||'').trim().split(/\s+/)[0];
   return `<div class="stack">
   <section class="hero hub2">${STAR}
@@ -700,10 +719,11 @@ V.home = () => {
       <p class="hello">أهلاً ${esc(first)}، هذه مساحتك التدريبية</p>
       <h1>${esc(u.name)}</h1>
       <div class="who">${u.branch?`<span>الفرع <b>${esc(u.branch)}</b></span>`:''}${u.office?`<span>المكتب <b>${esc(u.office)}</b></span>`:''}${u.trainer?`<span>المدرب <b>${esc(u.trainer)}</b></span>`:''}${u.demo?'<span>نسخة عرض</span>':''}</div>
-      <div class="cta"><a class="btn btn-sun" href="#${nextMod?nextMod.id:'exam-'+nextTr}">${overall>0?'تابع من حيث توقفت':'ابدأ التدريب'} ${I.next}</a><a class="btn btn-onDark" href="#me">ملفي وسجلّي</a></div>
+      <div class="cta"><a class="btn btn-sun" href="${ctaHref}">${ctaHref==='#ayn1'?(overall>0?'أكمل المدخل التعريفي':'ابدأ بالمدخل التعريفي'):ctaHref==='#exam-crs'?'ادخل الاختبار النهائي':ctaHref==='#cert-crs'?'اعرض شهادة الدورة':'تابع من حيث توقفت'} ${I.next}</a><a class="btn btn-onDark" href="#me">ملفي وسجلّي</a></div>
     </div>
     <div class="hub-meter">${ring(overall,132,12,'#F2C61F','rgba(255,255,255,.14)').replace('style="fill:var(--ink)','style="fill:#fff')}<div><b>${nPass} من ${all}</b><span>مسارات مجتازة</span></div></div>
   </section>
+  ${journeyHTML()}
   <section class="kpis" id="kpis">${kpiHTML()}</section>
   <section class="sec"><h2>مساراتي</h2>
    <div class="tracks2">${TORDER.map(tr=>{ const T=TRACKS[tr], [k,l]=trackStatus(tr), p=tpct(tr), ln=statVal(tr+'.learners'); return `<a class="trk2 h-${T.hue}" href="#t-${tr}">
@@ -718,7 +738,7 @@ V.home = () => {
     <li><b>شاهد</b><span>لكل وحدة فيديو شرح. إتمام الوحدة يُفتح بعد المشاهدة الفعلية.</span></li>
     <li><b>تدرّب</b><span>محاكاة الأجهزة والنماذج والحالات قبل العمل الحقيقي.</span></li>
     <li><b>تحقّق</b><span>أسئلة سريعة في نهاية كل وحدة مع التعليل.</span></li>
-    <li><b>اجتز</b><span>اختبار لكل مسار بنسبة ${PASS}٪ وشهادة باسمك.</span></li>
+    <li><b>اجتز</b><span>اختبار لكل مسار بنسبة ${PASS}٪، ثم الاختبار النهائي وشهادة إتمام الدورة باسمك.</span></li>
    </ol></section>
   <section class="golden"><div class="seal">أمانة<br>الأيتام</div><div><q>هذه الأموال ليست ملكاً للمستحصل، وإنما ملك الأيتام</q><small>استخدامها أو تصريفها مخالفة شرعية إضافة إلى المخالفة الإدارية — الدليل المالي، أمانة الأموال</small></div></section>
   </div>`;
@@ -735,7 +755,7 @@ function trackView(tr){
 }
 V.me = () => {
   const u = S.user;
-  return `<div class="stack"><header class="mod-head"><div class="serial">الملف</div><h1>ملفي التدريبي</h1><p>بياناتك كما في سجل المندوبين، ونتائجك في المسارات الأربعة.</p><div class="perf"></div></header>
+  return `<div class="stack"><header class="mod-head"><div class="serial">الملف</div><h1>ملفي التدريبي</h1><p>بياناتك كما في سجل المندوبين، ونتائجك في المسارات الأربعة والاختبار النهائي.</p><div class="perf"></div></header>
   <section class="card pad stack">
    <div class="kv-grid"><span>الاسم</span><b>${esc(u.name)}</b><span>الهاتف</span><b class="mono">•••••••${esc(u.ph4||'')}</b>${u.branch?`<span>الفرع</span><b>${esc(u.branch)}</b>`:''}${u.office?`<span>المكتب</span><b>${esc(u.office)}</b>`:''}<span>المدرب</span><b>${esc(u.trainer||'—')}</b><span>حالة الإرسال</span><b>${syncText()}</b></div>
    ${LIVE&&!u.demo&&S.q.length?`<button class="btn btn-ghost" data-act="flush" style="justify-self:start">${ic(I.sync,16)} أعد محاولة الإرسال</button>`:''}
@@ -745,37 +765,42 @@ V.me = () => {
   <section class="sec"><h2>نتائجي</h2>
    <div class="table-wrap"><table class="tbl"><thead><tr><th>المسار</th><th>الوحدات</th><th>أفضل درجة</th><th>المحاولات</th><th>الشهادة</th></tr></thead><tbody>
    ${TORDER.map(tr=>{ const c=coreOf(tr); return `<tr><td><a href="#t-${tr}">${TRACKS[tr].t}</a></td><td class="mono">${c.filter(m=>S.done[m.id]).length} / ${c.length}</td><td class="mono">${S.best[tr]!=null?S.best[tr]+'%':'—'}</td><td class="mono">${S.tries[tr]||0}</td><td>${S.cert[tr]?`<a href="#cert-${tr}">${S.cert[tr]}</a>`:'—'}</td></tr>`; }).join('')}
+   <tr class="tr-final"><td><a href="#exam-crs"><b>الاختبار النهائي للدورة</b></a></td><td class="mono">${S.done.ayn1?'✓':'—'} مدخل · ${tracksDone()} / ${TORDER.length} مسارات</td><td class="mono">${S.best.crs!=null?S.best.crs+'%':'—'}</td><td class="mono">${S.tries.crs||0}</td><td>${S.cert.crs?`<a href="#cert-crs">${S.cert.crs}</a>`:'—'}</td></tr>
    </tbody></table></div></section>
   <button class="btn btn-ghost" data-act="logout" style="justify-self:start">${ic(I.out,18)} تسجيل الخروج</button></div>`;
 };
 
 /* ================= exam & certificate (per track) ================= */
 const EXS = {};
-function examStart(tr){ const B=TRACKS[tr].bank, n=Math.min(TRACKS[tr].n, B.length); const idx = B.map((_,i)=>i).sort(()=>Math.random()-.5).slice(0,n); EXS[tr] = {q:idx, i:0, ans:[], done:false, n}; }
+function examStart(tr){ const B=TRACKS[tr].bank, n=Math.min(TRACKS[tr].n, B.length); const idx = TRACKS[tr].fixed ? B.map((_,i)=>i) : B.map((_,i)=>i).sort(()=>Math.random()-.5).slice(0,n); EXS[tr] = {q:idx, i:0, ans:[], done:false, n}; }
 function examView(tr){
   const T = TRACKS[tr];
+  if(T.fixed) return `<div class="stack"><header class="mod-head final-head"><div class="serial">المرحلة <i>03 / 03</i> · ختام الدورة</div><h1>الاختبار النهائي للدورة</h1><p>الأسئلة الثابتة المعتمدة من قسم الترويج والاستحصال، وتغطي الدورة كلها. اجتيازه بنسبة ${PASS}٪ شرط لإتمام الدورة ونيل شهادتها.</p><div class="meta"><span>${T.bank.length} سؤالاً</span><span>ترتيب ثابت</span><span>النجاح ${PASS}٪</span><span>المحاولات غير محدودة</span></div><div class="perf"></div></header><section class="card pad" id="exam" data-tr="${tr}"></section></div>`;
   return `<div class="stack"><header class="mod-head"><div class="serial">${T.t} · <i>الاختبار</i></div><h1>اختبار ${T.t}</h1><p>أسئلة مبنية على مواقف حقيقية من عمل المستحصل اليومي، وكل إجابة مستندة إلى نص الدليل المعتمد.</p><div class="perf"></div></header><section class="card pad" id="exam" data-tr="${tr}"></section></div>`;
 }
 function examRender(tr){
   const el=$('#exam'); if(!el) return; const T=TRACKS[tr], B=T.bank, EX=EXS[tr];
-  const missing = coreOf(tr).filter(m=>!S.done[m.id]);
+  if(T.fixed){ const need = finalNeeds();
+    if(need.length && !passed(tr)){ el.innerHTML = `<div class="stack" style="gap:14px"><div class="locked">${ic(I.lock,28)}<div><h3>الاختبار النهائي مغلق</h3><p class="muted">يُفتح بعد إتمام المدخل التعريفي والوحدات الأساسية للمسارات الأربعة${Object.keys(VIDS).length?' ومشاهدة فيديوهاتها':''}. المتبقي:</p></div></div>
+     <div class="path">${need.map(x=>`<a href="${x.href}"><span class="pn">${x.n}</span><span><b>${x.t}</b><small>${x.s}</small></span></a>`).join('')}</div></div>`; return; } }
+  const missing = T.fixed ? [] : coreOf(tr).filter(m=>!S.done[m.id]);
   if(missing.length && !passed(tr)){
     el.innerHTML = `<div class="stack" style="gap:14px"><div class="locked">${ic(I.lock,28)}<div><h3>الاختبار مغلق</h3><p class="muted">يُفتح بعد إتمام الوحدات الأساسية للمسار${Object.keys(VIDS).length?' ومشاهدة فيديوهاتها':''}. المتبقي:</p></div></div>
      <div class="path">${missing.map(m=>`<a href="#${m.id}"><span class="pn">${pad2(m.i+1)}</span><span><b>${m.t}</b><small>${needVid(m.id)&&!vidOk(m.id)?'الفيديو لم يكتمل':'لم تُتمّ بعد'}</small></span></a>`).join('')}</div></div>`;
     return;
   }
   const n = Math.min(T.n, B.length), need = Math.ceil(n*PASS/100);
-  if (!EX){ el.innerHTML = `<div class="stack" style="gap:14px"><p class="lead">${n} سؤالاً تُختار عشوائياً من بنك من ${B.length} سؤالاً يغطي وحدات المسار. درجة النجاح ${PASS}٪ (${need} إجابة صحيحة). تظهر الإجابات والتعليل بعد الانتهاء${LIVE&&!S.user.demo?'، وتُرسل نتيجتك إلى سجل القسم':''}.</p>${S.best[tr]!=null?`<span class="score-pill">أفضل نتيجة سابقة: ${S.best[tr]}٪ · المحاولات: ${S.tries[tr]||0}</span>`:''}<button class="btn btn-primary" data-act="exstart" data-v="${tr}" style="justify-self:start">ابدأ الاختبار ${I.next}</button></div>`; return; }
+  if (!EX){ el.innerHTML = `<div class="stack" style="gap:14px"><p class="lead">${T.fixed ? `${n} سؤالاً ثابتاً بالترتيب المعتمد من القسم، تغطي المدخل التعريفي والكفالة والصناديق والأموال والمخازن والعمل الميداني والتقارير.` : `${n} سؤالاً تُختار عشوائياً من بنك من ${B.length} سؤالاً يغطي وحدات المسار.`} درجة النجاح ${PASS}٪ (${need} إجابة صحيحة). تظهر الإجابات والتعليل بعد الانتهاء${LIVE&&!S.user.demo?'، وتُرسل نتيجتك إلى سجل القسم':''}.</p>${S.best[tr]!=null?`<span class="score-pill">أفضل نتيجة سابقة: ${S.best[tr]}٪ · المحاولات: ${S.tries[tr]||0}</span>`:''}<button class="btn btn-primary" data-act="exstart" data-v="${tr}" style="justify-self:start">ابدأ الاختبار ${I.next}</button></div>`; return; }
   if (!EX.done){
     const b = B[EX.q[EX.i]], sel = EX.ans[EX.i];
-    el.innerHTML = `<div class="stack" style="gap:14px"><div class="exam-top"><span class="qnum">السؤال ${EX.i+1} من ${EX.n}</span><span class="qnum">${MOD[b.m]?.t||''}</span></div><div class="qbar"><i style="width:${(EX.i/EX.n)*100}%"></i></div>
-     <p class="q-text" style="font-size:1.1rem">${b.q}</p><div class="opts">${b.o.map((o,oi)=>`<button class="opt ${sel===oi?'sel':''}" data-act="exans" data-v="${tr}" data-o="${oi}"><span class="k">${'أبجد'[oi]}</span><span>${o}</span></button>`).join('')}</div>
+    el.innerHTML = `<div class="stack" style="gap:14px"><div class="exam-top"><span class="qnum">السؤال ${EX.i+1} من ${EX.n}</span><span class="qnum">${b.tp||MOD[b.m]?.t||''}</span></div><div class="qbar"><i style="width:${(EX.i/EX.n)*100}%"></i></div>
+     <p class="q-text" style="font-size:1.1rem">${b.q}</p><div class="opts">${b.o.map((o,oi)=>`<button class="opt ${sel===oi?'sel':''}" data-act="exans" data-v="${tr}" data-o="${oi}"><span class="k">${'أبجدهو'[oi]}</span><span>${o}</span></button>`).join('')}</div>
      <div class="row" style="justify-content:space-between"><button class="btn btn-ghost" data-act="exprev" data-v="${tr}" ${EX.i===0?'disabled':''}>${I.prev} السابق</button><button class="btn btn-primary" data-act="exnext" data-v="${tr}" ${sel===undefined?'disabled':''}>${EX.i===EX.n-1?'إنهاء وتصحيح':'التالي'} ${I.next}</button></div></div>`;
     return;
   }
   const right = EX.q.filter((qi,i)=>EX.ans[i]===B[qi].a).length, sc = Math.round(right/EX.n*100), pass = sc>=PASS;
   el.innerHTML = `<div class="stack"><div class="result">${ring(sc/100,130,12,pass?'var(--ok)':'var(--bad)','var(--surface-3)').replace('class="ring"','class="bigscore"')}<div class="stack" style="gap:8px"><h2 style="font-size:1.6rem">${pass?'ناجح — مبارك':'لم تبلغ درجة النجاح بعد'}</h2><p class="lead"><b class="mono">${right}</b> إجابة صحيحة من ${EX.n} — <b class="mono">${sc}٪</b></p><div class="row">${pass?`<a class="btn btn-primary" href="#cert-${tr}">اعرض الشهادة ${I.next}</a>`:''}<button class="btn btn-ghost" data-act="exstart" data-v="${tr}">أعد الاختبار</button></div></div></div>
-   <div class="sec"><h2>مراجعة الإجابات</h2></div><div class="review">${EX.q.map((qi,i)=>{const b=B[qi], ok=EX.ans[i]===b.a; return `<div class="rv ${ok?'ok':'no'}"><b>${i+1}. ${b.q}</b><span>${ok?'✓':'✗'} إجابتك: ${b.o[EX.ans[i]]}</span>${ok?'':`<span style="color:var(--ok)">الصحيح: ${b.o[b.a]}</span>`}<span class="muted">${b.w}</span></div>`;}).join('')}</div></div>`;
+   <div class="sec"><h2>مراجعة الإجابات</h2></div><div class="review">${EX.q.map((qi,i)=>{const b=B[qi], ok=EX.ans[i]===b.a; return `<div class="rv ${ok?'ok':'no'}"><b>${i+1}. ${b.q}</b><span>${ok?'✓':'✗'} إجابتك: ${b.o[EX.ans[i]]}</span>${ok?'':`<span style="color:var(--ok)">الصحيح: ${b.o[b.a]}</span>`}${b.w?`<span class="muted">${b.w}</span>`:''}</div>`;}).join('')}</div></div>`;
 }
 function examFinish(tr){
   const EX=EXS[tr], B=TRACKS[tr].bank; EX.done=true;
@@ -788,12 +813,12 @@ function examFinish(tr){
 }
 function certView(tr){
   const T = TRACKS[tr], u = S.user;
-  if (!S.cert[tr]) return `<div class="stack"><header class="mod-head"><div class="serial">${T.t} · الشهادة</div><h1>شهادة ${T.t}</h1><p>تصدر الشهادة بعد اجتياز اختبار المسار بنسبة ${PASS}٪ فأكثر.</p><div class="perf"></div></header><section class="card pad stack"><p class="lead">لم تجتز اختبار هذا المسار بعد.</p><a class="btn btn-primary" href="#exam-${tr}" style="justify-self:start">إلى الاختبار ${I.next}</a></section></div>`;
-  const role = tr==='fin' ? (ROLES[S.role]?.t || 'مستحصل') : 'مستحصل';
+  if (!S.cert[tr]) return `<div class="stack"><header class="mod-head"><div class="serial">${T.t} · الشهادة</div><h1>${T.fixed?'شهادة إتمام الدورة':'شهادة '+T.t}</h1><p>${T.fixed?`تصدر بعد اجتياز الاختبار النهائي بنسبة ${PASS}٪ فأكثر.`:`تصدر الشهادة بعد اجتياز اختبار المسار بنسبة ${PASS}٪ فأكثر.`}</p><div class="perf"></div></header><section class="card pad stack"><p class="lead">${T.fixed?'لم تجتز الاختبار النهائي بعد.':'لم تجتز اختبار هذا المسار بعد.'}</p><a class="btn btn-primary" href="#exam-${tr}" style="justify-self:start">إلى الاختبار ${I.next}</a></section></div>`;
+  const role = (tr==='fin'||T.fixed) ? (ROLES[S.role]?.t || 'مستحصل') : 'مستحصل';
   return `<div class="stack"><section class="card pad stack" style="gap:10px"><div class="row">${STANDALONE?`<button class="btn btn-primary" data-act="print">طباعة الشهادة / حفظ PDF</button>`:`<p class="muted">لحفظ الشهادة التقط صورة للشاشة، أو اطبعها من الموقع المنشور.</p>`}</div></section>
    <div class="cert" id="certCard"><div class="guil"></div><div class="frame"></div><div class="cert-in">
     <div class="c-top"><div style="text-align:start"><b>مؤسسة العين للرعاية الاجتماعية</b>قسم الترويج والاستحصال<br>لجنة تطوير المستحصلين</div><div style="text-align:end">رقم الشهادة<div class="c-ser">${S.cert[tr]}</div></div></div>
-    <div class="c-mid"><h2>شهادة إتمام</h2><p>تشهد أكاديمية الاستحصال بأن</p><div class="c-name">${esc(u.name)}</div><p>${role}${u.branch?` — ${esc(u.branch)}`:''} — قد أتمّ <b>${T.t}</b> من البرنامج التدريبي للمستحصلين واجتاز اختباره بنسبة <b class="mono">${S.best[tr]}٪</b></p><p style="font-size:clamp(.55rem,1.3vw,.85rem)">${T.topics}</p></div>
+    <div class="c-mid"><h2>${T.fixed?'شهادة إتمام الدورة':'شهادة إتمام'}</h2><p>تشهد أكاديمية الاستحصال بأن</p><div class="c-name">${esc(u.name)}</div><p>${role}${u.branch?` — ${esc(u.branch)}`:''} — ${T.fixed?`قد أتمّ <b>${T.certT}</b> بمراحلها الثلاث، واجتاز اختبارها النهائي بنسبة`:`قد أتمّ <b>${T.t}</b> من البرنامج التدريبي للمستحصلين واجتاز اختباره بنسبة`} <b class="mono">${S.best[tr]}٪</b></p><p style="font-size:clamp(.55rem,1.3vw,.85rem)">${T.topics}</p></div>
     <div class="c-bot"><div style="text-align:start"><b>التاريخ</b><span class="mono">${S.certDate[tr]}</span>${u.trainer?`<br><b>المدرب</b>${esc(u.trainer)}`:''}</div><div class="seal">أمانة<br>الأيتام</div><div style="text-align:end"><b>المصادقة</b>التوقيع والختم ..................</div></div>
    </div></div></div>`;
 }
@@ -1989,6 +2014,240 @@ SEARCHX.push(out=>{
   BSTAGE.forEach(([t,d])=>out.push({k:'مرحلة صندوق',t,s:d,go:'#b1'}));
   Object.values(BERR.v).forEach(v=>out.push({k:'حالة صندوق',t:v.t,s:v.s[0],go:'#b7'}));
   Object.values(BRECV.v).forEach(v=>out.push({k:'سحب صندوق',t:v.t,s:v.s[0],go:'#b5'}));
+});
+
+/* ================= course frame: introduction page + final exam =================
+   المدخل التعريفي (ayn1) ← المسارات الأربعة ← الاختبار النهائي (52 سؤالاً ثابتاً من القسم) ← شهادة إتمام الدورة
+   Sources for the introduction: aynyateem.com (هدفنا، قصتنا، تاريخ المؤسسة، سياستنا، الإنفاق الضروري، حملة شفاء ورحمة)،
+   sistani.org (Al-Ayn Social Care Foundation page)، أسئلة القسم المعتمدة، الدليل المالي ودليل الصناديق. */
+
+/* the department's fixed questions. a:null = answer key not yet provided by the department (kept out of the exam) */
+const FINAL = [
+ {tp:'الكفالة', q:'ما هو الإجراء المتبع شهرياً عند استقطاب كفيل جديد؟', o:['المتابعة معه شهرياً والترويج عن كل مستحدثات خدمات المؤسسة، وحثّه على تنزيل تطبيق العين','يتم تحويل الكفيل مباشرة إلى قسم المحاسبة','يُطلب من الكفيل التبرع لمرة واحدة فقط دون متابعة شهرية','يُطلب من الكفيل أن يزور المؤسسة شهرياً لتحديث بياناته'], a:0},
+ {tp:'الكفالة', q:'ما هو الإجراء المتبع من قبل المندوب في حال أراد الكفيل إيقاف الكفالة؟', o:['يتم إيقاف الكفالة بشكل آلي عند توقف الكفيل عن الدفع','رفع طلب خدمة بإيقاف الكفالة بشكل رسمي','التواصل مباشرةً مع شعبة الكفالة في الفرع لإيقاف الكفالة','مطالبة الكفيل بدفع كامل مستحقات اليتيم للمدة المتبقية من العام الجاري'], a:1},
+ {tp:'الكفالة', q:'ما هي إحدى الخدمات التي يوفرها تطبيق «العين» للكفلاء؟', o:['يُستخدم التطبيق فقط من قبل الموظفين الداخليين في المؤسسة','لا يمكن للكفلاء استخدام التطبيق إلا في المقر الرئيسي للمؤسسة','التطبيق يقتصر على التبرعات العامة ولا يدعم الكفالات الشهرية','يتيح التطبيق للكفيل تتبّع حالة اليتيم المكفول، وتتبّع المبالغ المدفوعة والديون المترتبة على الكفيل'], a:3},
+ {tp:'الكفالة', q:'ما هو دور المندوب عند تحويل كفلاء مندوب آخر إليه؟', o:['تحرير طلب تكفّل جديد','تجاهل الكفلاء المحوَّلين وترك متابعتهم للمندوب السابق','التواصل مع الكفلاء المحوَّلين، والتأكد من استمرار رغبتهم في الكفالة، ومتابعتهم شهرياً','محاولة التواصل معهم عند الفراغ، مع إعطاء الأولوية للكفلاء الخاصين به'], a:2},
+ {tp:'الكفالة', q:'عند تحويل الكفلاء المتوقفين على المندوب، فإن دوره يقتصر على:', o:['تجاهل الكفلاء المتوقفين لأنهم غير فعّالين، والاكتفاء بكفالاته النشطة','التأخر في التواصل معهم حسب فراغ المندوب وعدم الضغط عليه','تحويل الكفلاء مباشرةً إلى مندوب آخر لديه علاقة بهم','محاولة إعادة التواصل مع الكفلاء المتوقفين، وفهم سبب الإيقاف، وتشجيعهم على إعادة تفعيل الكفالة'], a:3},
+ {tp:'الكفالة', q:'ما هو الإجراء الواجب اتباعه في حال أبدى الكفيل رغبته في التسديد الإلكتروني؟', o:['الطلب منه الحضور شخصياً للمؤسسة لإتمام العملية','توجيهه إلى القنوات الرسمية المعتمدة للتسديد الإلكتروني وتنزيل التطبيق، ومتابعته شهرياً بزيارته أو عبر وسائل التواصل الاجتماعي','تزويده برقم حسابك الشخصي لتسهيل عملية التحويل','إخباره بأن التسديد الإلكتروني غير متاح حالياً لكون عملية التسديد غير آمنة'], a:1},
+ {tp:'الكفالة', q:'ما الدور الذي يقوم به المندوب عند حلول موعد استيفاء مبلغ الكفالة من الكفيل؟', o:['الانتظار حتى يتصل الكفيل لكي لا يتسبب بإزعاجه','الطلب من الكفيل الحضور شخصياً للمؤسسة لتسديد المبلغ','الاتصال بالكفيل في وقت مناسب لتحديد موعد لاستلام مبلغ الكفالة','إرسال رسائل نصية غير رسمية للكفيل لتذكيره بالدفع','استلام المبلغ وتخصيص جزء منه لاستخدام شخصي'], a:2},
+ {tp:'الصناديق', q:'يمتاز صندوق مؤسسة العين عن غيره من الصناديق بأن الصدقات التي توضع فيه هي:', o:['صدقة جارية','صدقة مقبوضة','صدقة مبتولة','صدقة متقطعة'], a:1},
+ {tp:'الصناديق', q:'ما هو الإجراء المتبع عند توزيع صناديق الصدقات على المتبرعين؟', o:['توزيع الصناديق من دون بيانات للحفاظ على خصوصية المتبرعين','الاكتفاء بتصوير بياناتهم وإدخالها في وقت آخر لاستثمار الوقت','إدخال كافة بياناتهم في جهاز الاستحصال الإلكتروني، وإعطاؤهم وصل استلام','تسليم الصناديق دون وصل رسمي والاكتفاء بالتواصل الشفهي'], a:2},
+ {tp:'الصناديق', q:'ما هو دور المندوب عند قدوم موعد استحقاق استلام الصندوق؟', o:['التواصل مع المتبرع لاستلام الصندوق وإعطائه صندوقاً آخر','انتظار قدوم المتبرع إلى الفرع لتسليم الصندوق','تأجيل استلام الصندوق حتى امتلائه بالكامل','إرسال شخص غير مخوّل لاستلام الصندوق نيابةً عنه'], a:0},
+ {tp:'الصناديق', q:'ما هي فترة استحقاق الصندوق لاستلامه من المتبرع؟', o:['شهران','3 أشهر','4 أشهر','5 أشهر'], a:null},
+ {tp:'الصناديق', q:'ما هو الإجراء المتبع عند تصفية الصناديق الممتلئة في المكتب أو الفرع في حال انقطاع الإنترنت أو الكهرباء؟', o:['ترك الصناديق عند الموظف والخروج لاستثمار الوقت في العمل الميداني','انتظار معالجة المشكلة الفنية داخل الفرع، واحتساب فترة الانتظار وقتَ عملٍ فعلي','تسجيل باركودات الصناديق في ورقة وتسليمها إلى الموظف ليوقّع عليها، مع الاحتفاظ بصورة لها','كتابة أعداد الصناديق الممتلئة في ورقة وتسليمها إلى الموظف ليوقّع عليها، مع الاحتفاظ بصورة لها'], a:2},
+ {tp:'الصناديق', q:'إذا كان هناك صندوق بداخله ألف دينار وكان مستحقاً للسحب خلال الفترة الزمنية، فما هو الإجراء المناسب من قبلكم؟', o:['إعادة ترويج الصندوق مع إبقائه عند المتبرع','ترك الصندوق عند المتبرع لحين امتلائه','استبدال الصندوق مع بيان أهمية التصدّق','سحب الصندوق من المتبرع وعدم تسليمه صندوقاً آخر'], a:null},
+ {tp:'الصناديق', q:'ما هو الإجراء الأنسب عند إقامة ندوة في إحدى الحسينيات، وحصول تجمّع كبير للمحسنين يؤدي إلى ازدحام؟', o:['استلام الصندوق دون تسجيل باركوده وبيانات المتبرع بسبب ضيق الوقت','إعادة الصندوق للمتبرع والطلب منه الاحتفاظ به حتى موعد آخر','أخذ صورة للصندوق وإدخال بياناته في وقت لاحق باسم المتولّي','العمل على إدخال بيانات الصندوق بسرعة، وتحرير وصل وتسليمه للمتبرع'], a:3},
+ {tp:'الصناديق', q:'خلال الجولة الميدانية تمت ملاحظة صندوق زجاجي عند أحد المراكز التجارية، فما هو الإجراء المناسب؟', o:['فتح الصندوق وتقدير الأموال الموجودة فيه، وإدخالها في الكيس الأمن وقفله','فتح الصندوق الزجاجي بحضور الشخص المخوّل، وفرز الأموال، وإدخالها في الكيس الأمن، ثم إقفاله وتوثيق العملية','أخذ الصندوق الزجاجي وفتحه في مكان خاص لضمان عدّ المبلغ بدقة، وإفراغه في الكيس الأمن، ثم إقفاله وتوثيق العملية','إبقاء الأموال في حقيبة المندوب لحين توفّر الكيس الأمن في وقت لاحق'], a:1},
+ {tp:'الصناديق', q:'في حال استلام صندوق من أحد المتبرعين وظهور خطأ في رقم الباركود أو في اسم المتصدّق، ما هو الإجراء المناسب الذي يجب اتباعه؟', o:['إعداد مطالعة رسمية تتضمن تفاصيل الخطأ، مع الحصول على توقيع المتبرع، ورفعها إلى شعبة المحصّل لمعالجة الخطأ','انتظار التوجيه من شعبة الصناديق لغرض حسم موضوع هذا الخطأ','تأجيل حل المشكلة إلى موعد التسليم القادم دون رفع مطالعة','تسليم الصندوق دون الإشارة إلى وجود خطأ في البيانات'], a:0},
+ {tp:'الصناديق', q:'في حال كنت في جولة جماعية وتم إيجاد صندوق زجاجي أثناء الجولة، فما هي الآلية المناسبة لاحتساب الوقت؟', o:['فتح الصندوق الزجاجي وفق التعليمات المعتمدة، واحتساب وقت فتحه ضمن التقرير','عدم احتساب وقت فتح الصندوق الزجاجي','تثبيت ملاحظة في التقرير بخصوص الصندوق الزجاجي، مع احتساب وقت رمزي (موحّد) لهذه الحالة','لا ينطبق أيٌّ مما ذُكر أعلاه على الحالة المطلوبة'], a:3},
+ {tp:'الصناديق', q:'ذهبت إلى متبرع وروّجت له، وعند تسليمه الصندوق طلب تسجيله باسم «فاعل خير». ما هي الحالات المسموح فيها بذلك؟', o:['عند طلب المتبرع ذلك','في حال عدم وجود بيانات حقيقية','لا يجوز ذلك نهائياً','عندما يكون الصندوق مخصصاً لجمع التبرعات، كأن يكون في جامع أو حسينية'], a:2},
+ {tp:'الأموال', q:'روّجتَ لمتبرع للمساهمة في كفالة، فتبرّع بمبلغ قدره 5 آلاف دينار. ما هي المبالغ التي يمكن تحرير وصل بها؟', o:['التبرعات من 5 آلاف فما فوق','التبرعات من 25 ألفاً فما فوق','التبرعات من 50 ألفاً فما فوق','أي قيمة نقدية متداولة'], a:3},
+ {tp:'الأموال', q:'ما هي الحالات التي يجوز فيها استخدام الأموال المستلمة للمستفيدين من المؤسسة؟', o:['لا يجوز ذلك، لأن هذه الأموال مخصصة للأيتام وذمة شرعية','عند الحاجة والضرورة القصوى مع الحرص على إرجاعها','عند أخذ إذن من مسؤول المندوبين','عند الاتفاق مع المتبرع على أخذ الأموال وإرجاعها في وقت لاحق'], a:0},
+ {tp:'الأموال', q:'ما هو التصرف الصحيح فيما يخص التعامل مع أموال المؤسسة وتفادي خلطها بالأموال الشخصية؟', o:['يمكن الاحتفاظ بأموال المؤسسة مؤقتاً في المحفظة الشخصية عند ضيق الوقت','لا مانع من استخدام جزء من أموال المؤسسة وسداده لاحقاً','يمكن دمج أموال المؤسسة مع أموال أخرى إذا كانت النية سليمة','يجب حفظ أموال المؤسسة في الحقيبة المخصصة للمؤسسة، وعدم خلطها مطلقاً بالأموال الشخصية'], a:3},
+ {tp:'الأموال', q:'لديك كفيل يرغب بالتسديد عبر وسائل الدفع الإلكتروني. ما هو الإجراء المتبع؟', o:['يمكن استخدام حساب الكي كارد الشخصي بشرط إعلام الإدارة لاحقاً','تنزيل تطبيق العين له، وشرح طريقة التحويل الإلكتروني من خلاله','يُسمح بذلك إذا كانت المبالغ ستُحوَّل لاحقاً إلى حساب المؤسسة','تزويده بحساب الكي كارد الخاص بمسؤول المندوبين أو مسؤول الفرع'], a:1},
+ {tp:'الأموال', q:'في حال استلام المبالغ من المتبرعين، ما هو الإجراء المتبع؟', o:['تجميع التبرعات الخاصة بالشهر وتصفيتها في نهاية الشهر عند استلام الراتب','الاحتفاظ بالمبالغ لحين توفّر وسيلة نقل أو وقت فراغ','تصفية المبالغ بشكل يومي','تصفية المبالغ عند وصولها إلى مليون دينار'], a:2},
+ {tp:'الأموال', q:'ما هو أهم إجراء يقوم به المندوب عند استلام مبالغ التبرعات من المتبرعين؟', o:['كتابة بيانات المتبرع في مسودة مؤقتة، وتأجيل تحرير الوصل لوقت لاحق','إدخال البيانات في جهاز الاستحصال لتحرير الوصل في اللحظة نفسها، وتسليمه للمتبرع','قطع المبلغ باستخدام دفتر الوصولات الورقي','قبول التبرع وإعطاء وعد شفهي بإصدار وصل لاحقاً'], a:1},
+ {tp:'الأموال', q:'ما هي الإجراءات المتبعة في حال وجود وصل باطل (بطّال)؟', o:['تجاهل الأمر طالما أن المبلغ قد تم استلامه','إعداد مطالعة رسمية توضح تفاصيل الوصل الباطل، ورفعها إلى شعبة الاستحصال لاتخاذ الإجراء المناسب','إرسال طلب خدمة بالمشكلة','إعطاء المتبرع وصلاً ورقياً بديلاً عن الوصل الباطل'], a:1},
+ {tp:'الأموال', q:'ما هو الإجراء المتبع في حال قطع وصل ورقي بسبب توقف جهاز الاستحصال؟', o:['العمل على تسليم المبلغ إلى الفرع مع جلب الدفتر لغرض تأشير التصفية عليه','تمزيق النسخ الأخرى من الوصل وجلبها إلى الفرع لغرض التصفية','عدم إعطاء الوصل إلى المتبرع والاكتفاء بتبليغه شفوياً','إرسال صورة من الوصل عبر الهاتف بدلاً من تسليمه ورقياً'], a:0},
+ {tp:'المخازن', q:'في حال تواصلك مع أحد المتبرعين لاستلام مواد عينية منه، ما هو الإجراء المناسب الذي تتخذه؟', o:['استلام المواد ثم إبلاغ شعبة المخازن وأخذ موافقتهم','إبلاغ شعبة المخازن في الفرع، وأخذ موافقة رسمية منهم قبل استلام المواد','استلام المواد وجلبها مباشرةً إلى شعبة المخازن','تخزين المواد لحين أخذ موافقة من شعبة المخازن'], a:1},
+ {tp:'المخازن', q:'مواد عينية مستعملة قدّمها متبرع، وهي أثاث مستعمل من ضمن حقوقه الشرعية. ما هو الإجراء؟', o:['التواصل مع شعبة المخازن','يمكن استلام المواد العينية بغض النظر عن حالتها، طالما نية المتبرع صادقة','تُستلم المواد المستعملة بغض النظر عن نظافتها أو جودتها إذا كانت من الحقوق الشرعية','يتم قبول الأثاث المكسور أو المستعمل إن كان المتبرع مُصرّاً'], a:0},
+ {tp:'المخازن', q:'ما هو الإجراء المتبع بعد استلام المواد العينية من قبل شعبة المخازن؟', o:['الاكتفاء بإبلاغ المتبرع شفوياً بأنه تم استلام المواد','تحرير وصل يدوي من قبل المندوب وتسليمه','أخذ الوصل المحرَّر حصراً من شعبة المخازن، وتسليمه إلى المتبرع','إبلاغ المتبرع بأن الوصل سيُسلَّم له لاحقاً عند زيارة أخرى'], a:2},
+ {tp:'المخازن', q:'تواصلت معك شعبة المخازن في الفرع وطلبت منك الترويج لاستلام مبالغ لشراء قرطاسية، وطلبت إحضار المبلغ. فما هو الإجراء المتبع؟', o:['التواصل مع المتبرعين للترويج والاستحصال','تسليم المبلغ بعد استلامه إلى شعبة المخازن','استلام المبلغ واستحصاله بالجهاز','استلام المبلغ وشراء المواد وتسليمها للفرع'], a:2},
+ {tp:'العمل الميداني', q:'إذا كانت لديك جولة ميدانية في المنطقة المكلَّف بها، فما هي الاستعدادات التي تقوم بها؟', o:['ارتداء البيلك والباج التعريفي، وإحضار الجهاز ودفتر الوصولات الورقية ووضعها في الحقيبة، وبقية المتعلقات من صناديق وغيرها','ارتداء الزي الرسمي والخروج للعمل','حمل جهاز الاستحصال فقط دون بقية مستلزمات الحقيبة، لتخفيف الوزن واستثمار الوقت','استخدام الزي الرسمي فقط في حضور الفعاليات الرسمية'], a:0},
+ {tp:'العمل الميداني', q:'في جولة في منطقة معينة، كانت بعض المحال مشبوهة تبيع أموراً لا تنسجم مع الآداب العامة. ما هو إجراؤك؟', o:['يُسمح بالتواجد في أي مكان طالما أن ذلك لا يُوثَّق بالصور أو الفيديو','عدم الدخول إلى المنطقة أو الشارع','عدم الترويج وتوزيع الصناديق في هذه المنطقة','لا مانع من الدخول إلى المنطقة مع تلافي الدخول إلى هذه الأماكن'], a:3},
+ {tp:'العمل الميداني', q:'في حال الخروج بجولة في المنطقة المكلَّف بها واستحصال أموال من المتصدّقين، ما هو الإجراء لهذا الأمر؟', o:['عدم إصدار وصل إذا كانت قيمة التبرع رمزية','تجميع التبرعات طوال اليوم وإصدار وصل واحد في نهاية الدوام، لعدم التبذير في الوصولات','الحرص على إصدار وصل رسمي معتمد من المؤسسة عن كل ما يتم استلامه من مبالغ مالية أو مواد عينية، وتسليمه للمتبرع فوراً','إصدار الوصل فقط إذا طلب المتبرع ذلك'], a:2},
+ {tp:'التعريف بالمؤسسة', q:'كم مرة نالت مؤسسة العين للرعاية الاجتماعية مباركة رسمية مباشرة من سماحة المرجع الأعلى السيد علي الحسيني السيستاني (دام ظله)؟', o:['ثلاث مرات','خمس مرات','ست مرات','تسع مرات'], a:2},
+ {tp:'التعريف بالمؤسسة', q:'في أي تاريخ تأسست مؤسسة العين للرعاية الاجتماعية؟', o:['13/1/2006','13/2/2007','13/7/2007','13/2/2006'], a:0, src:'الموقع الرسمي للمؤسسة: «منذ فجر 13/01/2006 انطلقنا»'},
+ {tp:'التعريف بالمؤسسة', q:'كم عدد الأيتام المحتضنين تقريباً الذين تكفّلت بهم مؤسسة العين للرعاية الاجتماعية منذ تأسيسها؟', o:['158,000','380,000','220,000','125,000'], a:0, src:'موقع مكتب سماحة المرجع الأعلى: أكثر من 158,000 طفل كُفلوا منذ التأسيس'},
+ {tp:'التعريف بالمؤسسة', q:'كم عدد الحالات التي تخضع للعلاج الآن في مركز الإرشاد والتأهيل النفسي التابع للتأمين الصحي؟', o:['3763','5109','1346','2546'], a:0},
+ {tp:'التعريف بالمؤسسة', q:'كم عدد أبنية مشروع الأنجم الزاهرة التي تم استكمال بنائها حتى الآن؟', o:['8','14','12','9'], a:1},
+ {tp:'التعريف بالمؤسسة', q:'ما هي الخدمات التي يقدّمها مركز التأمين الصحي للمؤمَّن عليهم؟', o:['توفير كل المستلزمات الصحية من فحوصات ومتابعة، وتوفير الأدوية لهم','تأمين كافة المتطلبات التعليمية','تنظيم دورات تدريبية في تطوير المهارات الإدارية','توزيع مواد السلة الغذائية بشكل شهري'], a:0},
+ {tp:'التعريف بالمؤسسة', q:'حسب المأذونية الخطية لسماحة السيد، فإن مؤسسة العين مأذونة باستلام:', o:['التبرعات الخاصة ببناء المستشفيات','أموال الزكاة فقط دون غيرها','بدل الصلاة والصوم','الحقوق الشرعية'], a:3},
+ {tp:'التعريف بالمؤسسة', q:'من أهم مميزات عمل المؤسسة «التنزيل الضريبي»، وهو:', o:['الإعفاء التام من جميع أنواع الضرائب','استرداد كامل التبرعات نقداً من الدولة عند نهاية السنة المالية','خصم قيمة التبرعات المقدَّمة إلى المؤسسة من الدخل الخاضع للضريبة، وفقاً للقانون','احتساب التبرع ضريبةً مدفوعة مباشرة، ولا يُطالَب المتبرع بغيرها'], a:2},
+ {tp:'التعريف بالمؤسسة', q:'من الأموال التي لا يُسمح بوضعها في الصندوق:', o:['الكفارات','أموال اللقطة ومجهول المالك','أموال الحقوق الشرعية','أموال الصدقات اليومية'], a:0},
+ {tp:'التعريف بالمؤسسة', q:'ما هو المقصود بـ«النفقات الضرورية» في سياق عمل مؤسسة العين للرعاية الاجتماعية؟', o:['المبالغ التي تُصرف في المناسبات الاجتماعية لموظفي المؤسسة','التبرعات التي تُخصَّص لجميع الاستخدامات','النفقات التي تحتاجها المؤسسة لديمومة خدماتها للمستفيدين','مبالغ تُخصَّص لشراء هدايا رمزية للمتبرعين'], a:2},
+ {tp:'التعريف بالمؤسسة', q:'من الأمور التي لا يجب على المؤسسة استلامها صدقةً جارية:', o:['الأرباح المصرفية','الذبائح','الزكاة','الكفارات'], a:0},
+ {tp:'العمل الميداني', q:'ما هو الإجراء المتبع في حال اكتشاف مخالفة في عمل أحد المندوبين؟', o:['التواصل مع المندوب مباشرةً لحل المشكلة','التواصل مع المتبرع لتوضيح المشكلة','التواصل مع قسم الترويج والاستحصال','التواصل مع إدارة الفرع'], a:2},
+ {tp:'الأموال', q:'تبرّع أحد المتبرعين بمبلغ (100,000 دينار)، ثم طلب أن يُخصَّص مبلغ (33,000 دينار) فقط للتبرع. فكم يكون المبلغ المتبقي الذي يجب أن نعيده له؟ (اختر الكتابة الصحيحة)', o:['سبعة وستون ألف دينار','سبع وستين ألف دينار','سبعة وستين ألف دينار','سبع وستون ألف دينار'], a:0},
+ {tp:'الأموال', q:'تبرّع أحد المتبرعين بمبلغ (150,000 دينار)، ثم طلب أن يُخصَّص مبلغ (78,000 دينار) فقط للتبرع. فكم يكون المبلغ المتبقي الذي يجب أن نعيده له؟ (اختر الكتابة الصحيحة)', o:['اثنين وسبعون ألف دينار','اثنين وسبعين ألف دينار','اثنان وسبعون ألف دينار','اثنان وسبعين ألف دينار'], a:2},
+ {tp:'الصناديق', q:'في حال إبطال وصل استلام الصندوق، يتوجب على المندوب رفع مطالعة وإرسالها إلى شعبة التحصيل. ولكن إذا كان الوصل تالفاً، فما هو الإجراء الصحيح الذي يجب اتخاذه؟', o:['إصدار وصل استلام آخر جديد','كتابة مطالعة تتضمن اسم المتبرع وتوقيعه ورقمه','كتابة مطالعة تحتوي فقط على رقم هاتف المندوب وتوقيعه','رفع مطالعة إلى شعبة الصناديق عليها تأييد مسؤول شعبة الصناديق ومسؤول الفرع'], a:1},
+ {tp:'الصناديق', q:'في حال إبطال وصل استلام الصندوق، يتوجب على المندوب رفع مطالعة وإرسالها إلى شعبة التحصيل. ولكن إذا كان المتبرع غير موجود، فما هو الإجراء الصحيح الذي يجب اتخاذه؟', o:['إصدار وصل استلام آخر جديد','كتابة مطالعة تتضمن اسم المتبرع وتوقيعه ورقمه','كتابة مطالعة تحتوي فقط على رقم هاتف المندوب وتوقيعه','رفع مطالعة إلى شعبة الصناديق عليها تأييد مسؤول شعبة الصناديق ومسؤول الفرع'], a:3},
+ {tp:'التقارير', q:'كم عدد التقارير المطلوبة منك حتى لا يتم تصفير الراتب الاسمي؟', o:['10','12','11','9'], a:0, src:'عرض «تدريب المندوبين على الآلية الجديدة 2024»: أيام العمل 16 يوماً، والغياب أكثر من 6 أيام يصفّر الراتب الاسمي'},
+ {tp:'التقارير', q:'كم هو الحد الأدنى للوقت المطلوب (بالدقائق) لقبول التقرير، لكي تستطيع تعويضه فيما بعد؟', o:['50','65','75','80'], a:2, src:'عرض الآلية الجديدة 2024: الترويج 90 دقيقة يومياً كحد أدنى، وسماحية احتساب يوم العمل 15 دقيقة كحد أقصى على أن يُعوَّض ضعفها في يوم آخر'},
+ {tp:'التقارير', q:'في حال عملك لـ 13 جولة في الشهر، فإن عدد التقارير لديك يكون:', o:['8','9','11','0'], a:null},
+];
+// per-question answer keys can be completed from config.js without touching this file: FINAL_KEYS: { 11: 1, 13: 2, ... } (question number → option number starting from 1)
+Object.entries(CFG.FINAL_KEYS||{}).forEach(([n,k])=>{ const q=FINAL[+n-1]; if(q && +k>=1 && +k<=q.o.length) q.a=+k-1; });
+FINAL.forEach((q,i)=>{ q.no=i+1; q.w = q.src ? 'المصدر: '+q.src : ''; });
+const FINAL_BANK = FINAL.filter(q=>q.a!=null);
+
+TRACKS.crs = {id:'crs', t:'الاختبار النهائي', short:'النهائي', code:'FNL', fixed:true, hue:'gold', ic:I.star,
+  certT:'الدورة الأساسية للمستحصلين', topics:'المدخل التعريفي · المسار المالي · الكفالة · المخازن · صناديق الصدقات',
+  bank:FINAL_BANK, n:FINAL_BANK.length, lead:'',
+  mods:[{id:'ayn1', t:'المدخل التعريفي', s:'تعرّف على مؤسستك: من نحن، أهدافنا، مواردنا، النفقات الضرورية، التأمين الصحي', min:12}]};
+TRACKS.crs.mods.forEach((m,i)=>{ m.tr='crs'; m.i=i; MOD[m.id]=m; });
+V['exam-crs'] = () => examView('crs');
+V['cert-crs'] = () => certView('crs');
+const FINAL_REQ = CFG.FINAL_REQUIRE || 'all';   // 'all' | 'intro' | 'none'
+function finalNeeds(){
+  if(FINAL_REQ==='none') return [];
+  const out = [];
+  if(!S.done.ayn1) out.push({href:'#ayn1', n:'01', t:'المدخل التعريفي', s: needVid('ayn1')&&!vidOk('ayn1') ? 'الفيديو والقراءة لم يكتملا' : 'لم يُتمّ بعد'});
+  if(FINAL_REQ==='all') TORDER.forEach((tr,i)=>{ const c=coreOf(tr), d=c.filter(m=>S.done[m.id]).length; if(d<c.length) out.push({href:'#t-'+tr, n:pad2(i+2), t:TRACKS[tr].t, s:`${d} من ${c.length} وحدات منجزة`}); });
+  return out;
+}
+const tracksDone = () => TORDER.filter(tr=>coreOf(tr).every(m=>S.done[m.id])).length;
+function finalState(){ if(passed('crs')) return ['ok',`ناجح · ${S.best.crs}٪`]; if(!finalNeeds().length) return ['ready','جاهز للاختبار']; return ['new','يُفتح بعد إتمام المطلوب']; }
+
+/* the course journey shown on the home page */
+function journeyHTML(){
+  const introOk = !!S.done.ayn1, td = tracksDone(), [fk,fl] = finalState();
+  const step = (n, href, t, s, st, cls) => `<a class="jx ${cls}" href="${href}"><span class="jn">${n}</span><span class="jb"><b>${t}</b><small>${s}</small></span><span class="js">${st}</span></a>`;
+  return `<section class="journey" aria-label="مراحل الدورة">
+   ${step('١','#ayn1','المدخل التعريفي','تعرّف على مؤسستك', introOk?'✓ أُنجز':'ابدأ من هنا', introOk?'is-ok':'is-now')}
+   ${step('٢','#t-'+(TORDER.find(tr=>!coreOf(tr).every(m=>S.done[m.id]))||TORDER[0]),'المسارات التدريبية',`${TORDER.length} مسارات · ${TORDER.reduce((a,tr)=>a+coreOf(tr).length,0)} وحدة`, `${td} من ${TORDER.length} مكتملة`, td===TORDER.length?'is-ok':(introOk?'is-now':''))}
+   ${step('٣','#exam-crs','الاختبار النهائي',`${FINAL_BANK.length} سؤالاً ثابتاً · النجاح ${PASS}٪`, fl, fk==='ok'?'is-ok':(fk==='ready'?'is-now':'is-lock'))}
+  </section>`;
+}
+
+/* ---------- the introduction page ---------- */
+const AYN_FACTS = [
+ ['13/01/2006','تاريخ الانطلاق الرسمي للمؤسسة'],
+ ['6 مرات','نالت المؤسسة إذن سماحة المرجع الأعلى ومباركته الرسمية المباشرة: 1428، 1430، 1433، 1436، 1439، 1444هـ'],
+ ['+158,000','طفل يتيم كفلتهم المؤسسة منذ تأسيسها'],
+ [null,'يتيماً تحتضنهم المؤسسة اليوم (من «عملنا بالأرقام»)'],
+ ['1Z71970','رقم تسجيلها في دائرة المنظمات غير الحكومية'],
+ ['3763','حالة تخضع للعلاج في مركز الإرشاد والتأهيل النفسي التابع للتأمين الصحي'],
+];
+const AYN_TIMELINE = [
+ ['أواخر 2005','بتوجيهٍ ودعمٍ من سماحة المرجع الديني الأعلى، بدأ العمل على توثيق ضحايا الإرهاب في المحافظات الساخنة لحفظ حقوقهم المادية والمعنوية.'],
+ ['13/01/2006','الانطلاق الرسمي لمؤسسة العين: توثيق ضحايا العمليات الإرهابية وكفالة يتاماهم، وكان عددهم حينها 1,116 يتيماً.'],
+ ['2010','إعادة التسجيل لدى دائرة المنظمات غير الحكومية وفق القانون رقم (12) لسنة 2010، بالرقم نفسه (1Z71970).'],
+ ['2013','الحصول على صفة النفع العام بالشهادة المرقمة (1840) في 25 تشرين الثاني 2013.'],
+ ['2016','الحصول على الصفة الاستشارية الخاصة من المجلس الاقتصادي والاجتماعي التابع للأمم المتحدة.'],
+ ['2021','تسجيل «مؤسسة العين للرعاية الاجتماعية الدولية»، ولها مكاتب في المملكة المتحدة والولايات المتحدة وكندا وأستراليا وعدد من الدول الأوروبية، وتمتد خدماتها إلى بلدان أخرى.'],
+ ['2023','انطلاق مركز التأمين الصحي لعلاج الأطفال المصابين بالأمراض السرطانية من الفقراء المتعففين.'],
+];
+const AYN_SERVICES = [
+ [I.bag,'المعونات الشهرية','دخل مالي شهري ثابت للعائلة، أعلى من خط الفقر الدولي.'],
+ [I.box,'المساعدات العينية','مواد غذائية وملابس وأثاث وأجهزة وهدايا في المناسبات.'],
+ [I.heart,'الرعاية الصحية','متابعة صحية وعلاج وعمليات جراحية لليتامى وعوائلهم.'],
+ [I.person,'التأهيل النفسي والإرشاد','باحثون ومعالجون وأطباء نفسيون في مراكز التأهيل والإرشاد.'],
+ [I.book,'المتابعة التربوية','متابعة المستوى الدراسي لليتامى ودعم تعليمهم.'],
+ [I.build,'السكن','بناء منازل اليتامى وترميمها وتوفير وحدات سكنية.'],
+ [I.store,'التدريب المهني','ورش مهنية لليتامى من الجنسين ومنح للمتدربين.'],
+ [I.star,'الأنجم الزاهرة','مبانٍ متكاملة تضم مركزاً صحياً ومركز تأهيل وإرشاد وورش تدريب مهني ومعرضاً للمواد العينية، تُبنى من الصدقات الجارية.'],
+];
+const AYN_STREAMS = [
+ [I.heart,'لليتامى','الكفالات، والصدقات، والحقوق الشرعية، والتبرعات العامة والعينية، وسائر الأبواب المخصصة لرعاية اليتامى وعوائلهم.'],
+ [I.plus,'للمرضى الفقراء المصابين بالسرطان','إيراد «التأمين الصحي»، ويُحتسب في حوافز المندوب بنسبة مستقلة.'],
+ [I.build,'للنفقات الضرورية','الميزانية التشغيلية لمجمل أعمال المؤسسة، ولها حوافز خاصة عند تحقيق هدفها.'],
+];
+const AYN_PERMIT = [
+ ['الخمس بسهميه','سهم الإمام (عجّل الله فرجه)، وسهم السادة (شرّفهم الله).'],
+ ['الصدقات المقبوضة','الصدقات المبتولة بمختلف الدواعي، والصدقات المجموعة في الصناديق والمحافظ المعدّة لهذا الغرض، والصدقات الإلكترونية بعد إكمال تسلّمها، وهي جميعاً صدقات مقبوضة بإذن سماحته.'],
+ ['الصدقات الجارية والأوقاف','الصدقات الجارية، وأثلاث الموتى، وموارد الأوقاف الخيرية التي تُنشأ بها بنايات بتولية المرجعية الدينية العليا، ويعود ريعها لمصلحة اليتامى وأمثالهم من المحتاجين، مع مراعاة التخصيصات والشروط.'],
+ ['التبرعات العامة والعينية','التبرعات والخيرات العامة، والأضاحي، والنذور، ونحوها من المواد العينية: الألبسة، والمواد الغذائية، والاحتياجات المنزلية، والأجهزة الكهربائية، ومواد البناء.'],
+ ['الزكاة والكفارات وما يلحق بها','الزكاة، والكفارات بأنواعها، والفدية، وردّ المظالم، ومجهول المالك، واللقطة، وزكاة الفطرة، وإرث من لا وارث له، وثلث الفقراء من أضاحي الحجاج، ونحوها.'],
+ ['النفقات الضرورية وإدارة الأوقاف','إدارة الأوقاف المسجلة باسم المؤسسة، وتأمين الإنفاق الضروري لاستمرار عملها وفروعها ومكاتبها من التبرعات المذكورة، مع مراعاة الشروط والتخصيصات، مضافاً إلى فوائد الودائع المصرفية، وريع الهبات غير المشروطة، وبدل الخدمات المدفوعة الأجر المقدَّمة لغير المستفيدين في مباني الأنجم الزاهرة وحكايتي.'],
+];
+const AYN_NEC = [
+ 'الزيارات الميدانية للتحقق من استحقاق اليتامى والمرضى للمعونة.',
+ 'المعاملات القانونية والوثائق الخاصة باليتامى المكفولين.',
+ 'إتمام أداء الكفالات وإيصالها إلى اليتامى المكفولين.',
+ 'استلام التبرعات العينية المخصصة لليتامى والمرضى وخزنها وفرزها وتوزيعها عليهم.',
+ 'المتابعة الصحية لليتامى والمرضى، وأجور العاملين في المراكز الصحية ضمن مباني الأنجم الزاهرة.',
+ 'أجور الباحثين والمعالجين والأطباء النفسيين في مراكز التأهيل والإرشاد.',
+ 'كلف صناديق الصدقات وإجراءات توزيعها واستحصالها وصرف مبالغها على مستحقيها.',
+ 'تطوير النظام المالي بما يضمن الشفافية، وعمل الأقسام المالية والقانونية والهندسية.',
+ 'أجور الكهرباء لفروع المؤسسة ومكاتبها ومواقعها، وإيجارات الفروع والمكاتب.',
+ 'التعريف بالمؤسسة وجذب التبرعات: المنشورات، والمواقع الإلكترونية، والإعلانات، والمعارض التعريفية، والندوات.',
+];
+const AYN_HI = [
+ 'المتابعة المستمرة للحالة إلى حين تماثلها للشفاء.',
+ 'توفير المستلزمات الصحية من فحوصات ومتابعة وأدوية للمؤمَّن عليهم.',
+ 'التحاليل والأشعة: التصوير المقطعي <bdi>PET-CT</bdi>، والأشعة المقطعية <bdi>CT-Scan</bdi>، والرنين المغناطيسي <bdi>MRI</bdi>، والمفراس.',
+ 'العمليات الجراحية داخل البلاد أو خارجها.',
+ 'الاستشارات الطبية من الأطباء المتخصصين.',
+ 'توفير وسائل النقل والإقامة والإعاشة للمريض.',
+];
+const AYN_ROUTE = [
+ ['تبرع للتأمين الصحي أو لعلاج الأطفال المصابين بالسرطان','58','التأمين الصحي (الأمراض السرطانية)'],
+ ['علاج يتيم بعينه، أو عملية جراحية أو أدوية لليتامى','29','خدمات صحية لليتامى وعوائلهم'],
+ ['تبرع للجنة الصحية أو لعيادات مركز العين الصحي والصيدلية','53','تبرع لمركز العين الصحي'],
+ ['تبرع لمركز التأهيل النفسي في الأنجم الزاهرة','31','التأهيل النفسي'],
+];
+QX.ayn1 = [
+ {q:'محسن يريد أن يساهم في علاج الأطفال المصابين بالأمراض السرطانية. أين يُسجَّل تبرعه؟', o:['النفقات الضرورية','الرمز 58 — التأمين الصحي (الأمراض السرطانية)','الرمز 29 — خدمات صحية لليتامى وعوائلهم','الرمز 14 — تبرعات أخرى'], a:1, w:'مركز التأمين الصحي معنيّ بعلاج الأطفال الفقراء المصابين بالأمراض السرطانية، ورمزه في جدول التبويب 58.'},
+ {q:'محسن يتكفّل بإجراء عملية جراحية ليتيم بعينه. أين يُسجَّل تبرعه؟', o:['الرمز 58 — التأمين الصحي','الرمز 29 — خدمات صحية لليتامى وعوائلهم','النفقات الضرورية','الرمز 53 — مركز العين الصحي'], a:1, w:'علاج اليتيم وعملياته وأدويته ضمن الرمز 29 «خدمات صحية لليتامى وعوائلهم»، لا ضمن التأمين الصحي.'},
+ {q:'محسن يريد دعم كلف إيصال الكفالات والزيارات الميدانية للتحقق من استحقاق العوائل. هذا التبرع من:', o:['النفقات الضرورية','الكفالة الخاصة','الصدقة الجارية','مجمل الهدايا'], a:0, w:'النفقات الضرورية هي الكلف اللازمة لتؤدي المؤسسة أعمالها لخدمة اليتامى، ومنها الزيارات الميدانية وإيصال الكفالات.'},
+ {q:'متبرع أضاع صندوق الصدقات ويريد تعويض قيمته (5,000 دينار). كيف يُستلم المبلغ؟', o:['بوصل ورقي ضمن الصدقات','بوصل إلكتروني ضمن النفقات الضرورية','يُوضع في صندوق جديد','لا يُستلم أي مبلغ'], a:1, w:'حسب دليل الصناديق: قيمة الصندوق المفقود أو المكسور 5,000 دينار تُستلم بوصل إلكتروني ضمن النفقات الضرورية.'},
+ {q:'من يشمل مركز التأمين الصحي في المؤسسة؟', o:['جميع موظفي المؤسسة','المتبرعين الدائمين','الأطفال الفقراء المصابين بالأمراض السرطانية','العوائل المهجّرة فقط'], a:2, w:'انطلق مركز التأمين الصحي عام 2023 لعلاج الأطفال المصابين بالأمراض السرطانية من الفقراء المتعففين.'},
+ {q:'هل تُستقطع نسبة من مبالغ الكفالات لتغطية الأجور الإدارية؟', o:['نعم، 10٪','نعم، حسب الفرع','لا، تُسلَّم الكفالات كاملة، وتمويل العمل الإداري تكفّل به سماحة المرجع وبعض المتبرعين الداعمين','فقط في الكفالات الإلكترونية'], a:2, w:'سياسة المؤسسة: لا يُستقطع أي جزء من الكفالات للأجور الإدارية، وتُصرف الأموال وفق ما يخصصه المتبرع حصراً.'},
+];
+
+V.ayn1 = () => {
+  const facts = AYN_FACTS.map(([n,t])=> n===null
+    ? `<div class="fact"><b>${fmtN(IMPACT.n)}</b><span>${t}</span></div>`
+    : `<div class="fact"><b>${n}</b><span>${t}</span></div>`).join('');
+  const tabs = [
+   ['من نحن', ()=>`<div class="stack">
+     <p class="lead">مؤسسة العين للرعاية الاجتماعية مؤسسة إنسانية مستقلة، انطلقت فجر <b>13/01/2006</b> لترعى اليتامى الفقراء القاصرين، بتأمين احتياجاتهم الحياتية المختلفة، ليكون لكلٍّ منهم حياة كريمة وفرص متكافئة مع أقرانه، وإن فقد أباه.</p>
+     <p>مسجّلة في دائرة المنظمات غير الحكومية بالرقم <b class="mono">1Z71970</b>، وحاصلة على صفة النفع العام، وتحظى بمباركةٍ وإذنٍ من سماحة المرجع الديني الأعلى آية الله العظمى السيد علي الحسيني السيستاني (دام ظله الوارف). تنتشر فروعها ومكاتبها في معظم محافظات العراق، ولها أعضاء في المؤسسة الدولية خارجه.</p>
+     <div class="facts">${facts}</div>
+     <h3 class="h3">محطات في تاريخ المؤسسة</h3>
+     <ol class="tline">${AYN_TIMELINE.map(([y,t])=>`<li><b>${y}</b><span>${t}</span></li>`).join('')}</ol></div>`],
+   ['الهدف والرؤية والرسالة', ()=>`<div class="stack">
+     <div class="vmv">
+      <div class="card pad"><span class="vk">الهدف</span><p>شمول أكبر عددٍ ممكن من يتامى العراق ببرامج الرعاية المتكاملة، وإعداد جيلٍ واعٍ قادر على بناء وطنه.</p></div>
+      <div class="card pad"><span class="vk">الرؤية</span><p>أن تكون المؤسسة صاحبة الريادة في مجال رعاية اليتامى وتلبية احتياجاتهم، بمستوى خدمة يتناسب والقيم التي ترتكز عليها، من خلال دراسة ظروفهم وتحليلها.</p></div>
+      <div class="card pad"><span class="vk">الرسالة</span><p>ترتكز المؤسسة في عملها على قيم الالتزام الأخلاقي والديني، والواجب الوطني، والاستقلالية، والمهنية، والمبادئ الإسلامية ومبادئ حقوق الإنسان، والعدل وعدم التمييز.</p></div>
+     </div>
+     <h3 class="h3">ماذا تقدّم المؤسسة لليتامى؟</h3>
+     <div class="svc">${AYN_SERVICES.map(([ic,t,d])=>`<div class="sv"><span class="ri">${ic.replace('<svg','<svg width="22" height="22"')}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+     ${note('tip','حين تروّج للمؤسسة','ابدأ بما تقدّمه المؤسسة لليتيم فعلاً: دخل شهري ثابت، ورعاية صحية ونفسية، وتعليم، وسكن. المحسن يعطي حين يعرف أين يذهب ماله.')}</div>`],
+   ['موارد المؤسسة', ()=>`<div class="stack">
+     <p class="lead">كل إيراد تستلمه يذهب إلى واحد من <b>ثلاثة أبواب</b>، ولكلٍّ منها هدف مستقل في عملك، فلا تخلط بينها:</p>
+     <div class="streams">${AYN_STREAMS.map(([ic,t,d])=>`<div class="stream"><span class="ri">${ic.replace('<svg','<svg width="22" height="22"')}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+     <h3 class="h3">ما الذي أذن سماحة المرجع الأعلى للمؤسسة باستلامه؟</h3>
+     <p class="muted">بحسب المأذونية الخطية لسماحة السيد علي الحسيني السيستاني (دام ظله) في 26 محرم 1444هـ، ومدة الإذن خمسة أعوام، مشروطاً بإشراف فضيلة العلامة الشيخ أمجد رياض (دام عزه):</p>
+     <ol class="srcs">${AYN_PERMIT.map(([t,d])=>`<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>
+     <div class="grid-2">
+      <div class="card pad stack" style="gap:6px"><h3>الشفافية المالية</h3><p class="muted">نظام مالي إلكتروني موحّد يكفل صرف الأموال المتبرَّع بها وفق ما يخصصه المتبرع حصراً. لا يُستقطع أي جزء من الكفالات لصالح الأجور الإدارية، بل تُسلَّم إلى اليتامى كاملة.</p></div>
+      <div class="card pad stack" style="gap:6px"><h3>ما تقوله للمحسن</h3><p class="muted">المؤسسة <b>مأذونة باستلام الحقوق الشرعية</b> بموجب المأذونية الخطية لسماحة السيد. ومن مميزات التبرع لها <b>التنزيل الضريبي</b>: خصم قيمة التبرعات المقدَّمة إليها من الدخل الخاضع للضريبة، وفقاً للقانون.</p></div>
+     </div>
+     ${note('warn','أموال لا تُقبل في غير موضعها','لا تُوضع الكفارات في صندوق الصدقات، ولا تُستلم الأرباح المصرفية صدقةً جارية. عند الشك ارجع إلى جدول التبويب في الوحدة 03 من المسار المالي.')}</div>`],
+   ['النفقات الضرورية', ()=>`<div class="stack">
+     <p class="lead"><b>النفقات الضرورية</b> هي الميزانية التشغيلية للمؤسسة: النفقات التي تحتاجها لديمومة خدماتها للمستفيدين، أي الكلف اللازمة لتؤدي المؤسسة، بجميع تشكيلاتها، الأعمال المطلوبة لإتمام تقديم الخدمات لليتامى والمرضى، بل والتوسع لتشمل مستحقين جدداً. وتُستلم وفق مأذونية سماحة المرجع الديني الأعلى.</p>
+     <p class="muted">من يتبرّع لها يشارك في ثواب كل خدمة تقدّمها المؤسسة: من يساهم في كلفة صناعة الصندوق أو إيصاله إلى المتصدّق وإرجاعه، يشمله ثواب الصدقة نفسها، وكذا في الكفالة وبقية الأبواب.</p>
+     <h3 class="h3">ما الذي تغطيه؟</h3>
+     <ul class="chk">${AYN_NEC.map(t=>`<li>${t}</li>`).join('')}</ul>
+     <div class="grid-2">
+      <div class="card pad stack" style="gap:6px"><span class="eyebrow">في جهاز المحصّل</span><h3>تُقطع من شاشة الكوبونات</h3><p class="muted">أي مبلغ غير الصدقة الجارية وتسديد الكفالة يُقطع في الكوبونات، ومنه «النفقات الضرورية».</p></div>
+      <div class="card pad stack" style="gap:6px"><span class="eyebrow">مثال من دليل الصناديق</span><h3>تعويض الصندوق المفقود أو المكسور</h3><p class="muted">يعوّض المتبرع قيمة الصندوق 5,000 دينار، تُستلم بوصل إلكتروني ضمن النفقات الضرورية.</p></div>
+     </div></div>`],
+   ['التأمين الصحي', ()=>`<div class="stack">
+     <p class="lead"><b>مركز التأمين الصحي</b> انطلق عام 2023، ويرمي إلى علاج <b>الأطفال المصابين بالأمراض السرطانية من الفقراء المتعففين</b> (محاربو السرطان الصغار)، وهم المؤمَّن عليهم في المركز.</p>
+     <h3 class="h3">ماذا يقدّم للمؤمَّن عليهم؟</h3>
+     <ul class="chk">${AYN_HI.map(t=>`<li>${t}</li>`).join('')}</ul>
+     <h3 class="h3">لا تخلط بين هذه التبرعات عند قطع الوصل</h3>
+     <div class="table-wrap"><table class="tbl"><thead><tr><th>ما يقوله المحسن</th><th>الرمز</th><th>اسم الرمز في جدول التبويب</th></tr></thead><tbody>
+      ${AYN_ROUTE.map(([a,c,n])=>`<tr><td>${a}</td><td class="mono"><b>${c}</b></td><td>${n}</td></tr>`).join('')}</tbody></table></div></div>`],
+  ];
+  return `<div class="stack">
+  <header class="mod-head trk-head intro-head" style="--ph:url(assets/brand/girl-wide.webp)"><div class="serial">المرحلة <i>01 / 03</i> · قبل المسارات</div><h1>المدخل التعريفي: تعرّف على مؤسستك</h1><p>من نحن، وما أهداف المؤسسة، ومن أين تأتي مواردها، وما الفرق بين النفقات الضرورية والتأمين الصحي. معرفة يحتاجها كل مندوب قبل أن يقف أمام المحسن.</p><div class="meta"><span>${MOD.ayn1.min} دقيقة</span><span>5 أقسام</span>${needVid('ayn1')?'<span>فيديو شرح</span>':''}<span>أسئلته ضمن الاختبار النهائي</span></div><div class="perf"></div></header>
+  ${learn(['التعريف بالمؤسسة وتاريخها وصفتها القانونية','الهدف والرؤية والرسالة وما تقدّمه لليتامى','موارد المؤسسة وما تقوله للمحسن','الفرق بين النفقات الضرورية والتأمين الصحي'])}
+  ${tabset('ayn', tabs)}
+  ${qc('ayn1')}
+  <p class="srcline">المصادر: الموقع الرسمي لمؤسسة العين (aynyateem.com)، وموقع مكتب سماحة المرجع الديني الأعلى، والأسئلة المعتمدة من القسم، والدليل المالي ودليل الصناديق.</p>
+  ${modFoot('ayn1')}</div>`;
+};
+AFTER.ayn1 = () => countUpAll($('#main'));
+Object.assign(ACT, { tabk2:()=>{} });
+SEARCHX.push(out=>{
+  out.push({k:'المرحلة الأولى', t:'المدخل التعريفي', s:'من نحن، أهداف المؤسسة، مواردها، النفقات الضرورية، التأمين الصحي', go:'#ayn1'});
+  out.push({k:'المرحلة الأخيرة', t:'الاختبار النهائي', s:`${FINAL_BANK.length} سؤالاً ثابتاً من القسم — شرط إتمام الدورة`, go:'#exam-crs'});
+  ['النفقات الضرورية','التأمين الصحي','موارد المؤسسة','من نحن'].forEach(t=>out.push({k:'المدخل التعريفي', t, s:'ضمن صفحة التعريف بالمؤسسة', go:'#ayn1'}));
 });
 
 /* ================= boot ================= */
