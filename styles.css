@@ -1060,3 +1060,23 @@ details.cat summary{display:flex;justify-content:space-between;gap:10px;padding:
   .rail{visibility:hidden;transition:transform .25s,visibility 0s .25s}
   .rail.open{visibility:visible;transition:transform .25s,visibility 0s}
 }
+
+/* ================= multi-part unit videos (department recordings) ================= */
+.vlist{gap:14px}
+.vlist .vid-part{padding:0;border:0;box-shadow:none;background:transparent}
+.vparts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.vpart{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;text-align:start;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;color:var(--ink);transition:border-color .15s ease,background-color .15s ease}
+.vpart:hover{border-color:var(--teal)}
+.vpart .vn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--surface-3);color:var(--muted);font-family:var(--f-mono);font-weight:600;font-size:.85rem}
+.vpart .vt{font-family:var(--f-display);font-weight:700;font-size:.9rem;line-height:1.4}
+.vpart .vt small{display:block;font-weight:500;font-size:.74rem;color:var(--muted);text-align:right}
+.vpart.on{border-color:var(--teal-ink);background:var(--teal-soft)}
+.vpart.on .vn{background:var(--teal-ink);color:var(--surface)}
+.vpart.ok .vn{background:var(--ok);color:#fff}
+.vpart-h .vid-badge{background:var(--gold-soft);color:var(--gold-ink)}
+.vid-box.portrait{aspect-ratio:9/17;width:min(100%,400px);max-height:78vh;margin-inline:auto}
+@media (max-width:560px){ .vparts{grid-template-columns:1fr} .vid-box.portrait{width:min(100%,340px)} }
+@media (max-width:560px){
+  .vparts{display:flex;overflow-x:auto;gap:8px;padding-bottom:6px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .vpart{flex:0 0 74%;scroll-snap-align:start}
+}

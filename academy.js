@@ -213,6 +213,14 @@ const LIVE = !!API_URL && STANDALONE;
 const PASS = +CFG.PASS || 80;
 const WATCH = +CFG.WATCH_REQUIRED || 0.9;
 const VIDS = CFG.VIDEOS || {};
+/* a unit may hold several videos: { list:[ {f:'m2-1', t:'العنوان', d:'05:37'}, … ] } — each part is tracked on its own */
+const VBASE = CFG.VIDEO_BASE || '';
+const VLIST = {};
+Object.keys(VIDS).forEach(id=>{ const v=VIDS[id]; if(v && Array.isArray(v.list)){ VLIST[id] = v.list.map((x,i)=>{ const k=id+'~'+(i+1);
+  VIDS[k] = Object.assign({}, x, x.f?{mp4:VBASE+x.f+'.mp4', poster:VBASE+x.f+'.jpg'}:{}, {of:id, n:i+1, t:x.t||('الجزء '+(i+1))}); return k; }); } });
+const vunit = k => (VIDS[k] && VIDS[k].of) || k;
+const VP = {};
+function vcur(id){ const L=VLIST[id]; if(!L) return id; if(VP[id]==null){ const i=L.findIndex(k=>!(S.vid[k]&&S.vid[k].ok)); VP[id]=i<0?0:i; } return L[VP[id]]; }
 const norm = s => String(s).replace(/[ً-ْـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').toLowerCase();
 const phoneKey = p => { const d = String(p||'').replace(/[٠-٩]/g, c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,''); return d.replace(/^(00964|964|0)/,''); };
 
@@ -571,19 +579,34 @@ function steps(items){ return `<ol class="steps">${items.map(t=>`<li><div>${t}</
    ig  — Instagram / external link (cannot be measured: opens the clip, unlocks after its duration) */
 function ytId(u){ const s=String(u||'').trim(); const m=s.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : ''); }
 function vcfg(id){ const v = VIDS[id]; if(!v) return null; const st = S.vid[id]||{};
+  if(VLIST[id]) return {kind:'list', parts:VLIST[id]};
   if(v.mp4) return {kind:'mp4', url:v.mp4, poster:v.poster||'', checks:v.checks||[]};
   if(v.yt){ const y=ytId(v.yt); if(y){ if(st.ext) return {kind:'ig', url:'https://www.youtube.com/watch?v='+y, sec:+v.sec||st.d||120, ext:true}; return {kind:'yt', id:y, checks:v.checks||[]}; } }
   if(v.ig) return {kind:'ig', url:v.ig, sec:+v.sec||60}; return null; }
 function needVid(id){ return !!vcfg(id); }
-function vidOk(id){ return PREV() || !needVid(id) || !!(S.vid[id] && S.vid[id].ok); }
+function vidOk(id){ return PREV() || !needVid(id) || (VLIST[id] ? VLIST[id].every(k=>S.vid[k]&&S.vid[k].ok) : !!(S.vid[id] && S.vid[id].ok)); }
 function vst(id){ return S.vid[id] = S.vid[id] || {w:'', d:0, cp:{}, ok:false}; }
 function vpct(id){ const s=S.vid[id]; if(!s) return 0; if(s.ok) return 1; if(!s.d) return 0; let n=0; for(const ch of s.w) if(ch==='1') n++; return Math.min(1, n/s.d); }
 function vfar(id){ const s=S.vid[id]; if(!s||!s.w) return 0; const i=s.w.indexOf('0'); return i<0 ? s.w.length : i; }
 const VSTATE_OK = '✓ اكتملت المشاهدة — يمكنك إتمام الوحدة';
+function vpartsHTML(id){
+  const L=VLIST[id], cur=vcur(id);
+  return L.map((k,i)=>{ const ok=S.vid[k]&&S.vid[k].ok; return `<button class="vpart ${k===cur?'on':''} ${ok?'ok':''}" data-act="vpart" data-v="${id}" data-i="${i}" aria-pressed="${k===cur}"><span class="vn">${ok?'✓':i+1}</span><span class="vt">${VIDS[k].t}${VIDS[k].d?`<small class="mono">${VIDS[k].d}</small>`:''}</span></button>`; }).join('');
+}
+function vlistState(id){
+  const L=VLIST[id], n=L.filter(k=>S.vid[k]&&S.vid[k].ok).length;
+  if(n===L.length) return '✓ اكتملت مشاهدة الأجزاء كلها — يمكنك إتمام الوحدة';
+  return L.length===1 ? 'شاهد الفيديو حتى النهاية لفتح إتمام الوحدة' : `${L.length} أجزاء · شاهدت ${n} من ${L.length} — إتمام الوحدة يُفتح بعد مشاهدتها كلها`;
+}
 function vblock(id){
+  if(VLIST[id]){ const L=VLIST[id];
+    return `<section class="vid vlist" data-vu="${id}"><div class="vid-h"><span class="vid-badge">${ic(I.play,14)} ${L.length>1?'فيديوهات الوحدة':'فيديو الوحدة'}</span><b id="vlistState">${vlistState(id)}</b></div>
+     ${L.length>1?`<div class="vparts" id="vparts">${vpartsHTML(id)}</div>`:''}${vblock(vcur(id))}</section>`; }
   const c = vcfg(id); if(!c) return '';
-  const ok = vidOk(id), p = vpct(id);
-  const head = `<div class="vid-h"><span class="vid-badge">${ic(I.play,14)} فيديو الوحدة</span><b id="vidState">${ok?VSTATE_OK:'شاهد الفيديو حتى النهاية لفتح إتمام الوحدة'}</b></div>`;
+  const ok = vidOk(id), p = vpct(id), part = VIDS[id] && VIDS[id].of;
+  const head = part
+    ? `<div class="vid-h vpart-h"><span class="vid-badge">${VLIST[part].length>1?`الجزء ${VIDS[id].n} من ${VLIST[part].length}`:'فيديو القسم'}</span><b id="vidState">${ok?'✓ اكتملت مشاهدة هذا الجزء':VIDS[id].t}</b></div>`
+    : `<div class="vid-h"><span class="vid-badge">${ic(I.play,14)} فيديو الوحدة</span><b id="vidState">${ok?VSTATE_OK:'شاهد الفيديو حتى النهاية لفتح إتمام الوحدة'}</b></div>`;
   if(c.kind==='mp4' || c.kind==='yt'){
     if(!STANDALONE) return `<section class="vid">${head}<div class="vid-off">${ic(I.play,28)}<p>يعمل الفيديو في نسخة الموقع المنشورة. في نسخة العرض هذه يظهر مكانه فقط.</p></div></section>`;
     const media = c.kind==='mp4'
@@ -592,7 +615,7 @@ function vblock(id){
     const rule = c.kind==='mp4'
       ? 'تُحتسب الثواني التي تُشاهَد فعلاً، ولا يمكن تجاوز جزء لم تشاهده بعد. يتوقف العرض عند مغادرة الصفحة.'
       : 'تُحتسب الثواني التي تُشاهَد فعلاً فقط، والتقديم السريع لا يُحتسب. يتوقف العرض عند مغادرة الصفحة.';
-    return `<section class="vid">${head}<div class="vid-box">${media}<div class="vid-ov" id="vidOv" hidden></div></div>
+    return `<section class="vid${part?' vid-part':''}">${head}<div class="vid-box${VIDS[id]&&VIDS[id].p?' portrait':''}">${media}<div class="vid-ov" id="vidOv" hidden></div></div>
       <div class="vid-meter"><div class="vbar"><i id="vidBar" style="width:${p*100}%"></i><span class="need" style="inset-inline-start:${WATCH*100}%" title="المطلوب"></span></div><span id="vidPct" class="mono">${Math.round(p*100)}%</span></div>
       <p class="vid-rule">${rule} المطلوب ${Math.round(WATCH*100)}٪${c.checks.length?` مع الإجابة عن ${c.checks.length===1?'سؤال تحقق':c.checks.length+' أسئلة تحقق'} أثناء المشاهدة`:''}.</p></section>`;
   }
@@ -615,6 +638,7 @@ function vsetDur(id){ const st=vst(id), d=Math.floor((PL&&PL.dur())||0); if(d &&
 function vplaying(id){ PLAST=PL.time(); clearInterval(PT); PT=setInterval(()=>vidTick(id),500); }
 function vstopped(id, ended){ clearInterval(PT); if(PLAST!=null || ended) vidTick(id); PLAST=null; }
 function vidMount(id){
+  if(VLIST[id]) return vidMount(vcur(id));
   const c = vcfg(id); if(!c) return;
   if(c.kind==='ig'){ igTick(id); IGT=setInterval(()=>igTick(id),1000); return; }
   if(!STANDALONE) return;
@@ -622,7 +646,7 @@ function vidMount(id){
   if(c.kind==='mp4'){
     const v = $('#vplayer'); if(!v) return;
     PL = {time:()=>v.currentTime||0, dur:()=>isFinite(v.duration)?v.duration:0, play:()=>{ const pr=v.play(); if(pr&&pr.catch) pr.catch(()=>{}); }, pause:()=>v.pause(), seek:t=>{ v.currentTime=t; }, destroy:()=>{ try{ v.pause(); v.removeAttribute('src'); v.load(); }catch(e){} }};
-    v.addEventListener('loadedmetadata', ()=>{ vsetDur(id); vidUI(id); });
+    v.addEventListener('loadedmetadata', ()=>{ vsetDur(id); vidUI(id); const bx=v.closest('.vid-box'); if(bx && v.videoHeight>v.videoWidth*1.1) bx.classList.add('portrait'); });
     v.addEventListener('playing', ()=>vplaying(id));
     v.addEventListener('pause', ()=>vstopped(id));
     v.addEventListener('ended', ()=>vstopped(id, true));
@@ -655,7 +679,7 @@ function vidError(id, code){
     ${yt?`<a class="btn btn-ghost" href="https://www.youtube.com/watch?v=${c.id}" target="_blank" rel="noopener" data-act="vext" data-v="${id}">شاهده على YouTube</a>`:''}</div></div>`;
   send('video_error', {mod:id, code:String(code)});
 }
-function vremount(id){ vidCleanup(); const sec=$('section.vid'); if(sec) sec.outerHTML = vblock(id); vidMount(id); }
+function vremount(id){ const u=vunit(id); vidCleanup(); const sec = VLIST[u] ? $('section.vlist') : $('section.vid'); if(sec) sec.outerHTML = vblock(u); vidMount(u); }
 function vidTick(id){
   if(!PL || PCUR!==id) return;
   const st = vst(id), c = vcfg(id), t = PL.time();
@@ -672,7 +696,13 @@ function vidUI(id){
   const st = vst(id), c = vcfg(id), p = vpct(id);
   const b=$('#vidBar'); if(b) b.style.width=(p*100)+'%'; const t=$('#vidPct'); if(t) t.textContent=Math.round(p*100)+'%';
   const allCp = (c.checks||[]).every((_,i)=>st.cp[i]);
-  if(!st.ok && p>=WATCH && allCp){ st.ok = true; save(); send('video', {mod:id, tr:MOD[id].tr, pct:Math.round(p*100)}); toast('اكتملت مشاهدة الفيديو — يمكنك إتمام الوحدة'); const s=$('#vidState'); if(s) s.textContent=VSTATE_OK; refreshFoot(id); }
+  if(!st.ok && p>=WATCH && allCp){ st.ok = true; save(); const u = vunit(id); send('video', {mod:id, tr:MOD[u].tr, pct:Math.round(p*100)});
+    if(u!==id){ const L=VLIST[u], nx=L.findIndex(k=>!(S.vid[k]&&S.vid[k].ok)); toast(nx<0?'اكتملت مشاهدة أجزاء الوحدة — يمكنك إتمامها':`اكتمل هذا الجزء — بقي ${L.filter(k=>!(S.vid[k]&&S.vid[k].ok)).length}`);
+      const s=$('#vidState'); if(s) s.textContent='✓ اكتملت مشاهدة هذا الجزء';
+      const ls=$('#vlistState'); if(ls) ls.innerHTML = vlistState(u) + (nx<0?'':` <button class="linkbtn" data-act="vpart" data-v="${u}" data-i="${nx}">انتقل إلى الجزء التالي</button>`);
+      const vp=$('#vparts'); if(vp) vp.innerHTML = vpartsHTML(u); }
+    else { toast('اكتملت مشاهدة الفيديو — يمكنك إتمام الوحدة'); const s=$('#vidState'); if(s) s.textContent=VSTATE_OK; }
+    refreshFoot(u); }
 }
 function showCheck(id, i){
   const q = vcfg(id).checks[i], ov = $('#vidOv'); if(!ov) return;
@@ -891,6 +921,7 @@ Object.assign(ACT, {
     if(ok){ st.cp[i]=1; save(); ov.hidden=true; ov.dataset.q=''; if(PL) PL.play(); vidUI(v); }
     else { msg.textContent='إجابة غير صحيحة. سنعيد المقطع قليلاً — انتبه للشرح.'; setTimeout(()=>{ ov.hidden=true; ov.dataset.q=''; if(PL){ PL.seek(Math.max(0,q.at-30)); PLAST=null; PL.play(); } },1600); } },
   vretry:(a,v)=>vremount(v),
+  vpart:(a,v)=>{ VP[v]=+a.dataset.i; vremount(v); const sec=$('section.vlist'); if(sec) sec.scrollIntoView({block:'start', behavior:'smooth'}); },
   vext:(a,v)=>{ const st=vst(v); st.ext=1; st.igAt=Date.now(); save(); setTimeout(()=>vremount(v),50); },
   vinline:(a,v)=>{ const st=vst(v); delete st.ext; delete st.igAt; save(); vremount(v); },
   exstart:(a,v)=>{ examStart(v); examRender(v); },
@@ -913,7 +944,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('input', e=>{
   const t=e.target, k=t.dataset.in;
-  if (k==='igok' && t.checked){ const st=vst(t.dataset.v); st.ok=true; save(); send('video',{mod:t.dataset.v, tr:MOD[t.dataset.v].tr, pct:100, via:'instagram'}); t.disabled=true; const s=$('#vidState'); if(s) s.textContent='✓ اكتملت المشاهدة — يمكنك إتمام الوحدة'; refreshFoot(t.dataset.v); return; }
+  if (k==='igok' && t.checked){ const st=vst(t.dataset.v); st.ok=true; save(); send('video',{mod:t.dataset.v, tr:MOD[vunit(t.dataset.v)].tr, pct:100, via:'instagram'}); t.disabled=true; const s=$('#vidState'); if(s) s.textContent='✓ اكتملت المشاهدة — يمكنك إتمام الوحدة'; refreshFoot(t.dataset.v); return; }
   if (k && INP[k]) INP[k](t);
   if (t.dataset.simin && window.SIM){ SIM[t.dataset.simin] = t.type==='checkbox' ? t.checked : t.value; }
 });

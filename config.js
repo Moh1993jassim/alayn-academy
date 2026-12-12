@@ -39,16 +39,27 @@ window.ACADEMY_CONFIG = {
         { yt: '...', checks: [ { at: 95, q: 'السؤال', o: ['خيار 1','خيار 2','خيار 3'], a: 1 } ] }
      Instagram (احتياطي — لا يمكن قياس المشاهدة، يُفتح المقطع ويُحتسب بعداد مدته بالثواني):
         { ig: 'https://www.instagram.com/reel/XXXX/', sec: 90 }
+     عدة فيديوهات في وحدة واحدة (تُرفع ملفاتها إلى مستودع alayn-videos، ويُكتب اسم الملف فقط بلا .mp4):
+        { list: [ { f: 'm2-1', t: 'عنوان الجزء', d: '05:37', p: 1 }, { f: 'm2-2', t: '…' } ] }
+        (p: 1 = فيديو عمودي مصوّر من الهاتف). كل جزء يجب أن يُشاهَد بنسبة المشاهدة المطلوبة.
      لإلغاء الفيديو من وحدة: احذف سطرها.
      يُنصح برفع فيديوهات YouTube بخيار «غير مدرج» (Unlisted) مع السماح بالتضمين (Allow embedding). */
+  /* مكان فيديوهات القسم (مستودع alayn-videos). كل جزء في VIDEOS يكتب اسم ملفه فقط في f */
+  VIDEO_BASE: 'https://moh1993jassim.github.io/alayn-videos/',
+
   VIDEOS: {
 
     /* ── المدخل التعريفي (المرحلة الأولى) ── */
     ayn1: { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },  // تعرّف على مؤسستك
 
     /* ── المسار المالي ── */
-    m1:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg', checks: [ { at: 41, q: 'ما الذي يسبق قطع الوصل مباشرة؟', o: ['عدّ المبلغ والتأكد من نوع العملة','تنزيل تطبيق العين للمحسن','تسليم الدفتر إلى الفرع'], a: 0 } ] },  // استقبال المحسن واستلام التبرع (فيديو مرفوع مع الموقع)
-    m2:  { ig: 'https://www.instagram.com/reel/DNsmfnr2FtR/', sec: 60 },   // جهاز المحصل الإلكتروني  (نموذج Instagram)
+    m1:  { list: [ { f: 'm1-1', t: 'إضافة المحسن والواسطة', d: '12:53', p: 1 } ] },   // استقبال المحسن واستلام التبرع — فيديو القسم
+    m2:  { list: [   // جهاز المحصل الإلكتروني — فيديوهات القسم
+           { f: 'm2-1', t: 'التبرع ضمن حملة', d: '05:37', p: 1 },
+           { f: 'm2-2', t: 'حملة وتبرع', d: '04:10', p: 1 },
+           { f: 'm2-3', t: 'المتبرع والواسطة', d: '04:01', p: 1 },
+           { f: 'm2-4', t: 'المشروعات', d: '02:35', p: 1 },
+           { f: 'm2-5', t: 'الدفع الإلكتروني: إرسال رابط الدفع', d: '06:07', p: 1 } ] },
     m3:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // تبويب الأموال
     m4:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // الحقوق الشرعية
     m5:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // الوصل الورقي
@@ -64,7 +75,10 @@ window.ACADEMY_CONFIG = {
     k4:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // بلوغ اليتيم والزيارات
     k5:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // الحقوق الشرعية وملاحظات مهمة
     k6:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // تطبيق العين ورسائل الكفلاء
-    k7:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // وصولات الكفلاء في جهاز المحصل
+    k7:  { list: [   // وصولات الكفلاء في جهاز المحصل — فيديوهات القسم
+           { f: 'k7-1', t: 'الكفالة الشهرية', d: '04:54', p: 1 },
+           { f: 'k7-2', t: 'الكفالة السنوية', d: '04:48', p: 1 },
+           { f: 'k7-3', t: 'الكفالة بالدولار', d: '06:49', p: 1 } ] },
     k8:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // طلبات الخدمة للكفالة
     k9:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // أبرز المشاكل والمعوقات
 
@@ -76,9 +90,14 @@ window.ACADEMY_CONFIG = {
     b1:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },  // صناديق الصدقات ومراحل الصندوق
     b2:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // أنواع العهدة والرموز
     b3:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // استلام العهدة من الفرع
-    b4:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // توزيع الصناديق على المتصدقين
-    b5:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // سحب الصناديق الممتلئة
+    b4:  { list: [ { f: 'b4-1', t: 'تسليم الصناديق', d: '03:46', p: 1 } ] },   // توزيع الصناديق على المتصدقين — فيديو القسم
+    b5:  { list: [   // سحب الصناديق الممتلئة — فيديوهات القسم
+           { f: 'b5-1', t: 'استلام صندوق', d: '02:08', p: 1 },
+           { f: 'b5-2', t: 'الاستلام المؤقت', d: '04:53', p: 1 },
+           { f: 'b5-3', t: 'تفريغ الصناديق الزجاجية', d: '03:23', p: 1 },
+           { f: 'b5-4', t: 'استرجاع صندوق', d: '02:29', p: 1 },
+           { f: 'b5-5', t: 'آلية ملصقات الحماية', d: '06:04' } ] },
     b6:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // تصفية الصناديق الممتلئة
-    b7:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' }    // الأخطاء وطلبات الخدمة والفقدان
+    b7:  { list: [ { f: 'b7-1', t: 'فقدان الصندوق', d: '02:31', p: 1 } ] }   // الأخطاء وطلبات الخدمة والفقدان — فيديو القسم
   }
 };
