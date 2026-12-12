@@ -56,7 +56,6 @@ window.ACADEMY_CONFIG = {
     m7:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // الدفاتر والمطبوعات
     m8:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // أمانة الأموال والتصفية
     m9:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // الأخطاء الشائعة
-    m10: { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },   // سند القبض العام في Oracle (ملحق)
 
     /* ── مسار الكفالة ── */
     k1:  { mp4: 'assets/videos/m1-trial.mp4', poster: 'assets/videos/m1-trial.jpg' },  // الترويج للكفالة واستقبال الكفيل
