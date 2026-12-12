@@ -225,6 +225,9 @@ const ukey = u => u ? (u.demo ? 'demo:'+norm(u.name).replace(/\s+/g,'_') : 'p:'+
 function save(){ if(!S.user) return; ls.set(KEY+':'+ukey(S.user), JSON.stringify(S)); ls.set(KEY+':last', ukey(S.user)); }
 function loadUser(uk){ const raw = ls.get(KEY+':'+uk); if(!raw) return null; try{ return Object.assign(blank(), JSON.parse(raw)); }catch(e){ return null; } }
 (function boot(){ const last = ls.get(KEY+':last'); if(last){ const st = loadUser(last); if(st && st.user) S = st; } })();
+/* preview link for departments: ?view=qism — everything open, nothing recorded */
+const PREVIEW_Q = /(^|[?&])view=qism(&|$)/.test(location.search);
+const PREV = () => !!(S.user && S.user.preview);
 
 const I = {
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -355,6 +358,7 @@ window.addEventListener('online', ()=>flush());
 setInterval(()=>{ if(S.q && S.q.length) flush(); }, 60000);
 function syncText(){
   if(!S.user) return '';
+  if(S.user.preview) return 'معاينة الأقسام — لا تُسجَّل النتائج';
   if(S.user.demo) return LIVE ? 'نسخة عرض' : 'نسخة عرض — النتائج لا تُرسل';
   if(SYNC==='auth') return 'انتهت الجلسة — سجّل الدخول مجدداً';
   if(S.q.length) return SYNC==='off' ? `غير متصل — ${S.q.length} بانتظار الإرسال` : 'جارٍ الإرسال…';
@@ -445,7 +449,7 @@ function startSession(u, progress, render=true){
   flush();
 }
 function enterApp(){ shell(); if(location.hash && location.hash!=='#home') route(); else if(location.hash==='#home') route(); else location.hash = '#home'; }
-function logout(){ save(); ls.del(KEY+':last'); S = blank(); location.hash = ''; loginView(); }
+function logout(){ const wasPrev = PREV(); save(); ls.del(KEY+':last'); S = blank(); if(wasPrev || PREVIEW_Q){ location.replace(location.pathname); return; } location.hash = ''; loginView(); }
 
 /* ================= shell ================= */
 function shell(){
@@ -571,7 +575,7 @@ function vcfg(id){ const v = VIDS[id]; if(!v) return null; const st = S.vid[id]|
   if(v.yt){ const y=ytId(v.yt); if(y){ if(st.ext) return {kind:'ig', url:'https://www.youtube.com/watch?v='+y, sec:+v.sec||st.d||120, ext:true}; return {kind:'yt', id:y, checks:v.checks||[]}; } }
   if(v.ig) return {kind:'ig', url:v.ig, sec:+v.sec||60}; return null; }
 function needVid(id){ return !!vcfg(id); }
-function vidOk(id){ return !needVid(id) || !!(S.vid[id] && S.vid[id].ok); }
+function vidOk(id){ return PREV() || !needVid(id) || !!(S.vid[id] && S.vid[id].ok); }
 function vst(id){ return S.vid[id] = S.vid[id] || {w:'', d:0, cp:{}, ok:false}; }
 function vpct(id){ const s=S.vid[id]; if(!s) return 0; if(s.ok) return 1; if(!s.d) return 0; let n=0; for(const ch of s.w) if(ch==='1') n++; return Math.min(1, n/s.d); }
 function vfar(id){ const s=S.vid[id]; if(!s||!s.w) return 0; const i=s.w.indexOf('0'); return i<0 ? s.w.length : i; }
@@ -716,9 +720,9 @@ V.home = () => {
   return `<div class="stack">
   <section class="hero hub2">${STAR}
     <div class="hub2-t">
-      <p class="hello">أهلاً ${esc(first)}، هذه مساحتك التدريبية</p>
-      <h1>${esc(u.name)}</h1>
-      <div class="who">${u.branch?`<span>الفرع <b>${esc(u.branch)}</b></span>`:''}${u.office?`<span>المكتب <b>${esc(u.office)}</b></span>`:''}${u.trainer?`<span>المدرب <b>${esc(u.trainer)}</b></span>`:''}${u.demo?'<span>نسخة عرض</span>':''}</div>
+      <p class="hello">${u.preview?'رابط معاينة للأقسام — كل المحتوى مفتوح دون شرط المشاهدة':`أهلاً ${esc(first)}، هذه مساحتك التدريبية`}</p>
+      <h1>${u.preview?'أكاديمية الاستحصال':esc(u.name)}</h1>
+      <div class="who">${u.branch?`<span>الفرع <b>${esc(u.branch)}</b></span>`:''}${u.office?`<span>المكتب <b>${esc(u.office)}</b></span>`:''}${u.trainer?`<span>المدرب <b>${esc(u.trainer)}</b></span>`:''}${u.preview?'<span>معاينة · النتائج لا تُسجَّل</span>':(u.demo?'<span>نسخة عرض</span>':'')}</div>
       <div class="cta"><a class="btn btn-sun" href="${ctaHref}">${ctaHref==='#ayn1'?(overall>0?'أكمل المدخل التعريفي':'ابدأ بالمدخل التعريفي'):ctaHref==='#exam-crs'?'ادخل الاختبار النهائي':ctaHref==='#cert-crs'?'اعرض شهادة الدورة':'تابع من حيث توقفت'} ${I.next}</a><a class="btn btn-onDark" href="#me">ملفي وسجلّي</a></div>
     </div>
     <div class="hub-meter">${ring(overall,132,12,'#F2C61F','rgba(255,255,255,.14)').replace('style="fill:var(--ink)','style="fill:#fff')}<div><b>${nPass} من ${all}</b><span>مسارات مجتازة</span></div></div>
@@ -784,7 +788,7 @@ function examRender(tr){
     if(need.length && !passed(tr)){ el.innerHTML = `<div class="stack" style="gap:14px"><div class="locked">${ic(I.lock,28)}<div><h3>الاختبار النهائي مغلق</h3><p class="muted">يُفتح بعد إتمام المدخل التعريفي والوحدات الأساسية للمسارات الأربعة${Object.keys(VIDS).length?' ومشاهدة فيديوهاتها':''}. المتبقي:</p></div></div>
      <div class="path">${need.map(x=>`<a href="${x.href}"><span class="pn">${x.n}</span><span><b>${x.t}</b><small>${x.s}</small></span></a>`).join('')}</div></div>`; return; } }
   const missing = T.fixed ? [] : coreOf(tr).filter(m=>!S.done[m.id]);
-  if(missing.length && !passed(tr)){
+  if(missing.length && !passed(tr) && !PREV()){
     el.innerHTML = `<div class="stack" style="gap:14px"><div class="locked">${ic(I.lock,28)}<div><h3>الاختبار مغلق</h3><p class="muted">يُفتح بعد إتمام الوحدات الأساسية للمسار${Object.keys(VIDS).length?' ومشاهدة فيديوهاتها':''}. المتبقي:</p></div></div>
      <div class="path">${missing.map(m=>`<a href="#${m.id}"><span class="pn">${pad2(m.i+1)}</span><span><b>${m.t}</b><small>${needVid(m.id)&&!vidOk(m.id)?'الفيديو لم يكتمل':'لم تُتمّ بعد'}</small></span></a>`).join('')}</div></div>`;
     return;
@@ -2090,7 +2094,7 @@ V['exam-crs'] = () => examView('crs');
 V['cert-crs'] = () => certView('crs');
 const FINAL_REQ = CFG.FINAL_REQUIRE || 'all';   // 'all' | 'intro' | 'none'
 function finalNeeds(){
-  if(FINAL_REQ==='none') return [];
+  if(FINAL_REQ==='none' || PREV()) return [];
   const out = [];
   if(!S.done.ayn1) out.push({href:'#ayn1', n:'01', t:'المدخل التعريفي', s: needVid('ayn1')&&!vidOk('ayn1') ? 'الفيديو والقراءة لم يكتملا' : 'لم يُتمّ بعد'});
   if(FINAL_REQ==='all') TORDER.forEach((tr,i)=>{ const c=coreOf(tr), d=c.filter(m=>S.done[m.id]).length; if(d<c.length) out.push({href:'#t-'+tr, n:pad2(i+2), t:TRACKS[tr].t, s:`${d} من ${c.length} وحدات منجزة`}); });
@@ -2251,4 +2255,6 @@ SEARCHX.push(out=>{
 });
 
 /* ================= boot ================= */
-if (S.user) { shell(); route(); flush(); } else { loginView(); }
+if (PREVIEW_Q && !PREV()) { startSession({name:'معاينة الأقسام', pk:'preview-qism', branch:'', office:'', trainer:'', demo:true, preview:true, ph4:''}); }
+else if (!PREVIEW_Q && PREV()) { ls.del(KEY+':last'); S = blank(); loginView(); }
+else if (S.user) { shell(); route(); flush(); } else { loginView(); }
