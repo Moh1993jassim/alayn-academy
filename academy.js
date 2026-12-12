@@ -595,6 +595,7 @@ function vpartsHTML(id){
 }
 function vlistState(id){
   const L=VLIST[id], n=L.filter(k=>S.vid[k]&&S.vid[k].ok).length;
+  if(PREV()) return `${L.length>1?L.length+' أجزاء من فيديوهات القسم':'فيديو من القسم'} · في المعاينة الوحدة مفتوحة دون شرط المشاهدة`;
   if(n===L.length) return '✓ اكتملت مشاهدة الأجزاء كلها — يمكنك إتمام الوحدة';
   return L.length===1 ? 'شاهد الفيديو حتى النهاية لفتح إتمام الوحدة' : `${L.length} أجزاء · شاهدت ${n} من ${L.length} — إتمام الوحدة يُفتح بعد مشاهدتها كلها`;
 }
@@ -605,7 +606,7 @@ function vblock(id){
   const c = vcfg(id); if(!c) return '';
   const ok = vidOk(id), p = vpct(id), part = VIDS[id] && VIDS[id].of;
   const head = part
-    ? `<div class="vid-h vpart-h"><span class="vid-badge">${VLIST[part].length>1?`الجزء ${VIDS[id].n} من ${VLIST[part].length}`:'فيديو القسم'}</span><b id="vidState">${ok?'✓ اكتملت مشاهدة هذا الجزء':VIDS[id].t}</b></div>`
+    ? `<div class="vid-h vpart-h"><span class="vid-badge">${VLIST[part].length>1?`الجزء ${VIDS[id].n} من ${VLIST[part].length}`:'فيديو القسم'}</span><b id="vidState">${ok&&!PREV()?'✓ اكتملت مشاهدة هذا الجزء':VIDS[id].t}</b></div>`
     : `<div class="vid-h"><span class="vid-badge">${ic(I.play,14)} فيديو الوحدة</span><b id="vidState">${ok?VSTATE_OK:'شاهد الفيديو حتى النهاية لفتح إتمام الوحدة'}</b></div>`;
   if(c.kind==='mp4' || c.kind==='yt'){
     if(!STANDALONE) return `<section class="vid">${head}<div class="vid-off">${ic(I.play,28)}<p>يعمل الفيديو في نسخة الموقع المنشورة. في نسخة العرض هذه يظهر مكانه فقط.</p></div></section>`;
