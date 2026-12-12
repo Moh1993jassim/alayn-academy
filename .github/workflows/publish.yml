@@ -16,5 +16,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: ختم الإصدار على روابط الملفات (حتى يصل كل تعديل إلى المتصفحات فوراً)
+        run: |
+          V=$(git rev-parse --short HEAD)
+          sed -i -E "s#(styles\.css|config\.js|academy\.js)(\?v=[^\"]*)?\"#\1?v=$V\"#g" index.html
+          git -c user.name="publish-bot" -c user.email="publish-bot@users.noreply.github.com" commit -am "publish $V" || true
       - name: نسخ main إلى gh-pages
         run: git push origin HEAD:refs/heads/gh-pages --force
